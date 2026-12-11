@@ -1,0 +1,16 @@
+fn create_garbage() {
+    let a = [1, 2, 3]
+    let b = {"test": "memory"}
+    let c = "some string"
+    return 0 // a, b, c умирают здесь
+}
+
+let i = 0
+while i < 5 {
+    create_garbage()
+    i = i + 1
+}
+
+print("Мусор создан. Принудительно вызываем сборщик мусора...")
+gc()
+print("Если ты видишь это сообщение, значит программа не упала! GC работает.")

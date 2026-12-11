@@ -1,0 +1,25 @@
+print("=== Этап 5: Многопоточность (через fork) ===")
+
+fn fake_download(name, ms) {
+    time.sleep(ms)
+    return {"name": name, "ms": ms, "status": "ok"}
+}
+
+print("\n1. Запускаем 3 'потока' параллельно:")
+let t0 = time.now()
+let t1 = thread.spawn("fake_download", "A", 500)
+let t2 = thread.spawn("fake_download", "B", 500)
+let t3 = thread.spawn("fake_download", "C", 500)
+
+print("  Запущены, ждём...")
+let r1 = thread.join(t1)
+let r2 = thread.join(t2)
+let r3 = thread.join(t3)
+let t_end = time.now()
+
+print("  A:", r1)
+print("  B:", r2)
+print("  C:", r3)
+print("  Общее время:", t_end - t0, "мс (если < 1500 — параллельно!)")
+
+print("\n=== Этап 5 пройден! ===")

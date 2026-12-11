@@ -1,0 +1,18 @@
+print("1. Записываем файл через use-блок:")
+use f = open("/tmp/loli_test.txt", "w") {
+    f.write("Привет, мир!\n")
+    f.write("Это тест блока use.\n")
+}
+// Файл f закрыт автоматически здесь
+
+print("2. Читаем файл через use-блок:")
+use r = open("/tmp/loli_test.txt", "r") {
+    let content = r.read()
+    print(content)
+}
+// Файл r закрыт автоматически здесь
+
+print("3. Проверяем, что файл действительно закрыт:")
+let file = open("/tmp/loli_test.txt", "r")
+file.close()
+print("Успешно закрыт вручную!")

@@ -1,0 +1,18 @@
+let user = {
+    "name": "vcheeto",
+    "os": "Arch Linux",
+    "langs": ["C", "Loli", "Bash"]
+}
+
+print("Имя:", user["name"])
+print("ОС:", user["os"])
+print("Языки:", user["langs"])
+
+let text = "яблоко,банан,апельсин,киви"
+let fruits = text.split(",")
+print("Фрукты:", fruits)
+print("Количество до:", fruits.len())
+
+fruits.push("манго")
+print("Добавили:", fruits)
+print("Количество после:", fruits.len())

@@ -1,0 +1,8 @@
+(* Loli v0.3 Grammar *)
+program    = { stmt } EOF ;
+stmt       = import_stmt | let_stmt | if_stmt | while_stmt | for_stmt
+           | match_stmt | fn_stmt | return_stmt | use_stmt | expr_stmt ;
+import_stmt= "import" STRING [ ";" ] ;
+let_stmt   = "let" IDENT "=" expr [ ";" ] ;
+...
+(* Полная спецификация будет расширяться *)

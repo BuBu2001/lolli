@@ -1,0 +1,10 @@
+import "lib/math.lolli"
+
+print("PI =", PI)
+print("5 + 3 =", add(5, 3))
+print("Квадрат 4 =", square(4))
+
+match square(4) {
+    16 => { print("Квадрат работает идеально!") },
+    _  => { print("Что-то пошло не так") }
+}

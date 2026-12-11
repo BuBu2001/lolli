@@ -1,0 +1,33 @@
+(* Loli v0.1 *)
+program    = { stmt } EOF ;
+block      = "{" { stmt } "}" ;
+
+stmt       = let_stmt | if_stmt | while_stmt | for_stmt
+           | fn_stmt | return_stmt | break_stmt | continue_stmt
+           | block | assign_or_expr ;
+
+let_stmt   = "let" IDENT "=" expr [ ";" ] ;
+assign_or_expr = expr [ "=" expr ] [ ";" ] ;
+if_stmt    = "if" expr block [ "else" ( if_stmt | block ) ] ;
+while_stmt = "while" expr block ;
+for_stmt   = "for" IDENT "in" expr block ;
+fn_stmt    = "fn" IDENT "(" [ params ] ")" block ;
+return_stmt= "return" [ expr ] [ ";" ] ;
+break_stmt = "break" [ ";" ] ;
+continue_stmt = "continue" [ ";" ] ;
+params     = IDENT { "," IDENT } ;
+
+expr       = or_expr ;
+or_expr    = and_expr { "or" and_expr } ;
+and_expr   = eq_expr { "and" eq_expr } ;
+eq_expr    = cmp_expr { ( "==" | "!=" ) cmp_expr } ;
+cmp_expr   = add_expr { ( "<" | "<=" | ">" | ">=" ) add_expr } ;
+add_expr   = mul_expr { ( "+" | "-" ) mul_expr } ;
+mul_expr   = unary   { ( "*" | "/" | "%" ) unary } ;
+unary      = ( "-" | "not" ) unary | postfix ;
+postfix    = primary { "(" [ args ] ")" | "[" expr "]" } ;
+primary    = INT | FLOAT | STRING | "true" | "false" | "null"
+           | IDENT | "(" expr ")" | list_lit | fn_expr ;
+list_lit   = "[" [ expr { "," expr } ] "]" ;
+fn_expr    = "fn" [ IDENT ] "(" [ params ] ")" block ;
+args       = expr { "," expr } ;

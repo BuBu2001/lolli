@@ -1,0 +1,21 @@
+let raw_json = "{\"user\": \"vcheeto\", \"os\": \"Arch\", \"skills\": [\"C\", \"Loli\"], \"active\": true}"
+
+print("1. Исходная строка JSON:")
+print(raw_json)
+
+print("\n2. Парсим JSON в словарь Loli:")
+let data = json_parse(raw_json)
+print("Пользователь:", data["user"])
+print("Навыки:", data["skills"])
+print("Активен:", data["active"])
+
+print("\n3. Меняем данные и превращаем обратно в JSON:")
+data["skills"].push("AI")
+data["os"] = "Arch Linux"
+
+let new_json = json_stringify(data)
+print(new_json)
+
+print("\n4. Записываем результат в файл:")
+write_file("/tmp/loli_test.json", new_json)
+print("Сохранено!")

@@ -1,0 +1,10 @@
+let config = {
+    "name": "loli",
+    "version": "0.2",
+    "memory": "GC soon"
+}
+
+print("Ключи и значения конфигурации:")
+for key in config {
+    print("  ", key, "=", config[key])
+}

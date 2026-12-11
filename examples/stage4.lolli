@@ -1,0 +1,26 @@
+print("=== Тест Этапа 4: Сеть ===")
+
+print("\n1. Сканируем порты localhost:")
+let open_ports = net.scan_range("127.0.0.1", 1, 1024, 100)
+if open_ports.len() > 0 {
+    print("  Открытые порты:", open_ports)
+} else {
+    print("  Нет открытых портов в диапазоне 1-1024")
+}
+
+print("\n2. Проверяем конкретные порты:")
+print("  Порт 80 (HTTP):", net.scan_port("example.com", 80, 2000))
+print("  Порт 443 (HTTPS):", net.scan_port("example.com", 443, 2000))
+print("  Порт 9999 (мёртвый):", net.scan_port("example.com", 9999, 1000))
+
+print("\n3. HTTP GET запрос:")
+let html = http.get("http://example.com/")
+if html != null {
+    let preview = html.slice(0, 200)
+    print("  Первые 200 байт ответа:")
+    print(preview)
+} else {
+    print("  Не удалось получить ответ (проверь интернет)")
+}
+
+print("\n=== Этап 4 пройден! ===")

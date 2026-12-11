@@ -1,0 +1,51 @@
+print("=== Тест модулей Loli v0.4 ===")
+
+print("\n1. Время:")
+let t0 = time.now()
+time.sleep(100)
+let t1 = time.now()
+print("Прошло мс:", t1 - t0)
+
+print("\n2. Математика:")
+print("sqrt(16) =", math.sqrt(16))
+print("2^10 =", math.pow(2, 10))
+print("floor(3.7) =", math.floor(3.7))
+print("abs(-5) =", math.abs(-5))
+print("random_int(1, 100) =", math.random_int(1, 100))
+
+print("\n3. Строки:")
+let s = "  Hello, Loli!  "
+print("trim: [", s.trim(), "]")
+print("upper:", s.trim().upper())
+print("contains 'Loli':", s.contains("Loli"))
+print("find 'Loli':", s.find("Loli"))
+print("replace:", s.replace("Loli", "World"))
+print("starts_with '  H':", s.starts_with("  H"))
+print("ends_with '  ':", s.ends_with("  "))
+
+print("\n4. Файловая система:")
+print("cwd:", fs.cwd())
+print("exists /etc:", fs.exists("/etc"))
+print("exists /nonexistent_xyz:", fs.exists("/nonexistent_xyz"))
+
+print("\nПервые 5 файлов в текущей директории:")
+let files = fs.listdir(".")
+let lim = files.len()
+if lim > 5 { lim = 5 }
+for i in 0..lim {
+    print("  ", files[i])
+}
+
+let st = fs.stat("src/interp.c")
+if st != null {
+    print("interp.c -> size:", st["size"], "is_dir:", st["is_dir"])
+}
+
+print("\n5. Окружение:")
+print("USER:", os.getenv("USER"))
+print("HOME:", os.getenv("HOME"))
+
+print("\n6. Процессы:")
+print("Мой PID:", process.pid())
+
+print("\n=== Всё работает! ===")

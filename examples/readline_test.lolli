@@ -1,0 +1,5 @@
+use f = open("examples/hello.lolli", "r") {
+    let line = f.readline()
+    print("Первая строка:", line)
+    print("Размер файла:", f.size(), "байт")
+}

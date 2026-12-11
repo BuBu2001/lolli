@@ -1,0 +1,86 @@
+print("=== Тест Этапа 3: Bytes + HEX ===")
+
+print("\n1. Создание Bytes:")
+let b1 = bytes.from_str("Hello")
+print("  from_str('Hello'):", b1, "| len:", b1.len(), "| hex:", b1.to_hex())
+
+let b2 = bytes.from_hex("DEADBEEF")
+print("  from_hex('DEADBEEF'):", b2, "| len:", b2.len(), "| hex:", b2.to_hex())
+
+let b3 = bytes.from_int(0x12345678, 4)
+print("  from_int(0x12345678, 4):", b3.to_hex())
+
+print("\n2. Индексация и изменение:")
+print("  b2[0] =", b2[0], "(ожидание 222 = 0xDE)")
+b2[0] = 0xCA
+b2[1] = 0xFE
+print("  после b2[0]=0xCA, b2[1]=0xFE:", b2.to_hex())
+
+print("\n3. Методы Bytes:")
+print("  b1.get(0):", b1.get(0))
+print("  b1.slice(1, 4):", b1.slice(1, 4).to_hex())
+print("  b1.concat(b2):", b1.concat(b2).to_hex())
+print("  b1 + b2 (оператор):", (b1 + b2).to_hex())
+
+print("\n4. Билдер (bytes.new + push):")
+let builder = bytes.new()
+for i in 0..5 {
+    builder.push(i * 16)
+}
+print("  builder:", builder.to_hex())
+
+print("\n5. Обратное преобразование:")
+print("  bytes.to_int(from_hex('78563412')):", bytes.to_int(bytes.from_hex("78563412")))
+
+print("\n6. HEX-редактор: читаем бинарник /usr/bin/ls:")
+use f = open("/usr/bin/ls", "rb") {
+    f.seek(0, 0)
+    let header = f.read_bytes(16)
+    print("  Первые 16 байт файла:", header.to_hex())
+    print("  Размер файла:", f.size())
+    print("  Магия ELF (первые 4 байта):", header.slice(0, 4).to_str())
+    
+    f.seek(0, 0)
+    print("\n  Первые 8 байт как HEX:")
+    for i in 0..8 {
+        let byte = f.read_byte()
+        if byte == null { break }
+        let hex_chars = "0123456789ABCDEF"
+        let hi = hex_chars[math.floor(byte / 16)]
+        let lo = hex_chars[byte % 16]
+        print("    [" + str(i) + "] 0x" + hi + lo + " = " + str(byte))
+    }
+}
+
+print("\n7. Поиск сигнатуры в файле (Grep по байтам):")
+use f = open("/usr/bin/ls", "rb") {
+    let chunk = f.read_bytes(1024)
+    let needle = bytes.from_hex("7F454C46")  // ELF magic
+    let found = false
+    if chunk.len() >= 4 {
+        let head = chunk.slice(0, 4)
+        if head.to_hex() == needle.to_hex() {
+            found = true
+        }
+    }
+    if found {
+        print("  ELF-сигнатура найдена в начале файла!")
+    } else {
+        print("  Сигнатура не найдена")
+    }
+}
+
+print("\n8. Запись бинарных данных:")
+let data = bytes.new()
+data.push(0x48) // H
+data.push(0x69) // i
+let path = "/tmp/loli_bytes_test.bin"
+write_file(path, data)
+print("  Записано", data.len(), "байт в", path)
+
+use f = open(path, "rb") {
+    let readback = f.read_bytes(2)
+    print("  Прочитано обратно:", readback.to_str(), "| hex:", readback.to_hex())
+}
+
+print("\n=== Этап 3 пройден! ===")

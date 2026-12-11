@@ -1,0 +1,72 @@
+print("=== Тест Этапа 2 ===")
+
+print("\n1. Менеджер процессов (process.list):")
+let procs = process.list()
+print("Всего процессов:", procs.len())
+
+// Найдём топ-3 по памяти
+let heavy = []
+let limit = procs.len()
+if limit > 3 { limit = 3 }
+
+// Простой пузырёк по mem (убывание)
+let sorted = []
+for p in procs { sorted.push(p) }
+let n = sorted.len()
+for i in 0..n {
+    for j in 0..(n - i - 1) {
+        if sorted[j]["mem"] < sorted[j+1]["mem"] {
+            let tmp = sorted[j]
+            sorted[j] = sorted[j+1]
+            sorted[j+1] = tmp
+        }
+    }
+}
+
+print("\nТоп-3 по памяти:")
+for i in 0..limit {
+    let p = sorted[i]
+    let mb = p["mem"] / (1024 * 1024)
+    print("  PID", p["pid"], "|", p["name"], "| RAM:", mb, "MB | CPU:", p["cpu"], "%")
+}
+
+print("\n2. Инфо о текущем процессе:")
+let me = process.info(process.pid())
+print("  Имя:", me["name"])
+print("  PID:", me["pid"])
+print("  State:", me["state"])
+print("  VSize:", me["vsize"], "bytes")
+print("  RSS:", me["mem"], "bytes")
+
+print("\n3. Seek + Tell + Read_chunk (HEX-стиль):")
+use f = open("examples/stage2.lolli", "r") {
+    print("  Размер файла:", f.size())
+    f.seek(0, 0)
+    print("  Позиция после seek(0):", f.tell())
+    
+    let chunk = f.read_chunk(10)
+    print("  Первые 10 байт:", chunk)
+    print("  Позиция после чтения:", f.tell())
+    
+    f.seek(0, 2)
+    print("  Позиция после seek(0, 2):", f.tell(), "(должна быть = размеру)")
+    
+    f.seek(0, 0)
+    print("\n  Первые 8 байт в HEX:")
+    for i in 0..8 {
+        let b = f.read_byte()
+        if b == null { break }
+        let hex = "0123456789ABCDEF"
+        let hi = hex[math.floor(b / 16)]
+        let lo = hex[b % 16]
+        print("    байт", i, "=", b, "-> 0x", hi + lo)
+    }
+}
+
+print("\n4. ord/chr:")
+let c = "A"
+print("  ord('A') =", ord(c))
+print("  chr(66) =", chr(66))
+print("  chr(ord('A') + 1) =", chr(ord(c) + 1))
+
+print("\n=== Этап 2 пройден! ===")
