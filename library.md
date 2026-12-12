@@ -970,10 +970,11 @@ UI-примеры в автопрогоны не входят (бесконеч�
 Полный каталог с уровнями и описаниями — в [README.md](README.md#-каталог-примеров).
 Короткие маршруты:
 
-- **Новичок**: [hello](https://github.com) → [dict_test](https://github.com) → [map_iter](https://github.com) → [use_test](https://github.com) → [json_test](https://github.com) → [try_catch](https://github.com) → [gc_test](https://github.com).
-- **Системный программист**: [system_v2](https://github.com) → [stage2](https://github.com) → [stage3](https://github.com) → [stage4](https://github.com) → FFI-серия.
-- **GUI**: [mini](https://github.com) → [mini3](https://github.com) → [guide](https://github.com) → [lolli_code](https://github.com).
-- **Внутренности языка**: [vm_test](https://github.com) → [vm13b](https://github.com) → [types_test](https://github.com) → [types_errors](https://github.com) → [`src/lolli.h`](https://github.com) → [`src/interp.c`](https://github.com).
+- **Новичок**: [hello](https://github.com/BuBu2001/lolli/blob/main/hello.md) → [dict_test](https://github.com/BuBu2001/lolli/blob/main/dict_test.md) → [map_iter](https://github.com/BuBu2001/lolli/blob/main/map_iter.md) → [use_test](https://github.com/BuBu2001/lolli/blob/main/use_test.md) → [json_test](https://github.com/BuBu2001/lolli/blob/main/json_test.md) → [try_catch](https://github.com/BuBu2001/lolli/blob/main/try_catch.md) → [gc_test](https://github.com/BuBu2001/lolli/blob/main/gc_test.md).
+- **Системный программист**: [system_v2](https://github.com/BuBu2001/lolli/blob/main/system_v2.md) → [stage2](https://github.com/BuBu2001/lolli/blob/main/stage2.md) → [stage3](https://github.com/BuBu2001/lolli/blob/main/stage3.md) → [stage4](https://github.com/BuBu2001/lolli/blob/main/stage4.md) → FFI-серия.
+- **GUI**: [mini](https://github.com/BuBu2001/lolli/blob/main/mini.md) → [mini3](https://github.com/BuBu2001/lolli/blob/main/mini3.md) → [guide](https://github.com/BuBu2001/lolli/blob/main/guide.md) → [lolli_code](https://github.com/BuBu2001/lolli/blob/main/lolli_code.md).
+- **Внутренности языка**: [vm_test](https://github.com/BuBu2001/lolli/blob/main/vm_test.md) → [vm13b](https://github.com/BuBu2001/lolli/blob/main/vm13b.md) → [types_test](https://github.com/BuBu2001/lolli/blob/main/types_test.md) → [types_errors](https://github.com/BuBu2001/lolli/blob/main/types_errors.md) → [`src/lolli.h`](https://github.com/BuBu2001/lolli/blob/main/src/lolli.h) → [`src/interp.c`](https://github.com/BuBu2001/lolli/blob/main/src/interp.c).
+
 
 ---
 
