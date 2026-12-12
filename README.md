@@ -1,3 +1,4 @@
+<img width="1266" height="777" alt="LoLLI" src="https://github.com/user-attachments/assets/11734fd6-2a90-4cd0-acd1-a3b246cdaa12" />
 # LoLLI 🚀
 
 **Быстрый, простой и мощный язык программирования, написанный на чистом C11.**
