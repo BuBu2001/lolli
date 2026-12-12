@@ -1,0 +1,6 @@
+=== exit code: 1 ===
+=== output ===
+=== Этап 5: Многопоточность (через fork) ===
+
+1. Запускаем 3 'потока' параллельно:
+lolli: unhandled error: undefined variable 'thread'

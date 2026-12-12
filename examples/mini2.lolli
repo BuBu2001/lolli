@@ -1,0 +1,22 @@
+let win = ui.create_window(500, 300, "Test 2")
+let items = [["a", "line1"], ["b", "line2"], ["c", "line3"]]
+
+while true {
+    let ev = ui.poll_event(win)
+    if ev == "close" { ui.close(win); break }
+
+    ui.clear(win, 0, 0, 0)
+
+    ui.draw_text(win, 10, 20, "BEFORE FOR", 255, 255, 0)
+
+    let y = 60
+    for i in 0..items.len() {
+        print("DBG iter", i, "items[i][0] =", items[i][0])
+        ui.draw_text(win, 10, y, items[i][0], 255, 255, 255)
+        y = y + 30
+    }
+
+    ui.draw_text(win, 10, 200, "AFTER FOR", 0, 255, 0)
+    ui.present(win)
+    time.sleep(16)
+}

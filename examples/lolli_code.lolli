@@ -1,0 +1,1261 @@
+// Lolli Code — диалоги, иконки файлов, интерактивный терминал, защита от бинарников.
+
+// ======================== Палитра ========================
+let BG          = [30, 30, 30]
+let GUTTER_BG   = [37, 37, 38]
+let GUTTER_FG   = [110, 110, 110]
+let GUTTER_FG_A = [200, 200, 200]
+let CURRENT_BG  = [40, 44, 52]
+let SELECT_BG   = [38, 79, 120]
+let MENU_BG     = [60, 60, 60]
+let MENU_BG_H   = [75, 75, 80]
+let MENU_FG     = [220, 220, 220]
+let MENU_FG_DIM = [160, 160, 160]
+let DROP_BG     = [37, 37, 38]
+let DROP_FG     = [220, 220, 220]
+let DROP_BORDER = [80, 80, 80]
+let TAB_BG      = [37, 37, 38]
+let TAB_BG_A    = [30, 30, 30]
+let TAB_FG      = [160, 160, 160]
+let TAB_FG_A    = [255, 255, 255]
+let TAB_ACCENT  = [0, 122, 204]
+let SIDEBAR_BG  = [37, 37, 38]
+let SIDEBAR_FG  = [190, 190, 190]
+let SIDEBAR_SEL = [55, 55, 65]
+let TERM_BG     = [20, 20, 20]
+let TERM_TAB    = [45, 45, 48]
+let TERM_TAB_A  = [30, 30, 30]
+let TERM_FG     = [220, 220, 220]
+let TERM_CMD    = [100, 200, 100]
+let TERM_ERR    = [240, 120, 120]
+let STATUS_BG   = [0, 122, 204]
+let STATUS_FG   = [255, 255, 255]
+let TEXT_FG     = [212, 212, 212]
+let C_KEYWORD   = [86, 156, 214]
+let C_STRING    = [206, 145, 120]
+let C_NUMBER    = [181, 206, 168]
+let C_COMMENT   = [106, 153, 85]
+let C_FUNC      = [220, 220, 170]
+let C_IDENT     = [156, 220, 254]
+let CURSOR_FG   = [174, 175, 173]
+
+// ======================== Геометрия ========================
+let MENU_H      = 26
+let TAB_H       = 30
+let STATUS_H    = 22
+let SIDEBAR_W   = 220
+let GUTTER_W    = 60
+let PAD_LEFT    = 10
+let TERM_H      = 220
+let DROP_ITEM_H = 26
+let DROP_W      = 240
+
+// ======================== KeySyms ========================
+let K_LEFT   = 65361
+let K_UP     = 65362
+let K_RIGHT  = 65363
+let K_DOWN   = 65364
+let K_HOME   = 65360
+let K_END    = 65367
+let K_PGUP   = 65365
+let K_PGDN   = 65366
+let K_BKSP   = 65288
+let K_DEL    = 65535
+let K_ENTER  = 65293
+let K_TAB    = 65289
+
+// ======================== Окно ========================
+let cur_w      = 1300
+let cur_h      = 850
+let running    = true
+let mouse_down = false
+let redraw     = true
+
+// ======================== Проект ========================
+let root      = "examples"
+let file_list = []
+
+// ======================== Меню ========================
+let menu_open = ""
+let menu_items_file = ["New Text File", "New Lolli File", "Open File",
+                       "Open Project", "Save", "Save All"]
+let menu_items_view = ["Toggle Terminal", "New Terminal", "Run File"]
+
+// ======================== Терминал ========================
+let terminals        = []
+let active_terminal  = 0
+let terminal_visible = false
+let term_cwd         = "."
+let term_input       = ""
+let term_focused     = false
+
+// ======================== Вкладки ========================
+let tabs       = []
+let active_tab = 0
+let cur_path       = ""
+let cur_lines      = []
+let cur_cur_line   = 0
+let cur_cur_col    = 0
+let cur_scroll     = 0
+let cur_dirty      = false
+let cur_undo       = []
+let cur_sel_active = false
+let cur_ss_l = 0
+let cur_ss_c = 0
+let cur_se_l = 0
+let cur_se_c = 0
+let undo_max = 100
+
+// ======================== UTF-8 ========================
+fn prev_char_len(line, col) {
+    if col <= 0 { return 0 }
+    if col == 1 { return 1 }
+    let b = ord(line.slice(col - 1, col))
+    if b >= 128 and b < 192 {
+        let k = col - 1
+        while k > 0 {
+            let bb = ord(line.slice(k, k + 1))
+            if bb >= 192 { return col - k }
+            k = k - 1
+        }
+        return col
+    }
+    return 1
+}
+fn next_char_len(line, col) {
+    if col >= line.len() { return 0 }
+    let b = ord(line.slice(col, col + 1))
+    if b < 128 { return 1 }
+    if b >= 192 and b < 224 { return 2 }
+    if b >= 224 and b < 240 { return 3 }
+    if b >= 240 { return 4 }
+    return 1
+}
+fn snap_col(line, col) {
+    if col <= 0 { return 0 }
+    if col >= line.len() { return line.len() }
+    let b = ord(line.slice(col, col + 1))
+    if b >= 128 and b < 192 {
+        let k = col
+        while k > 0 and ord(line.slice(k, k + 1)) >= 128 and ord(line.slice(k, k + 1)) < 192 {
+            k = k - 1
+        }
+        return k
+    }
+    return col
+}
+
+// ======================== Файлы ========================
+fn is_text_ext(path) {
+    let exts = [".lolli", ".txt", ".md", ".json", ".js", ".ts", ".py",
+                ".c", ".h", ".cpp", ".hpp", ".rs", ".go", ".rb", ".sh",
+                ".html", ".css", ".xml", ".yaml", ".yml", ".toml",
+                ".ini", ".conf", ".log", ".csv", ".gitignore", ".lua",
+                ".zig", ".pl", ".php", ".swift", ".kt", ".java"]
+    for e in exts {
+        if path.ends_with(e) { return true }
+    }
+    if path.ends_with(".gitignore") { return true }
+    return false
+}
+
+fn load_lines(path) {
+    if not fs.exists(path) { return [""] }
+    let f = open(path, "r")
+    let content = f.read()
+    f.close()
+    let ls = content.split("\n")
+    if ls.len() > 1 and ls[ls.len() - 1] == "" {
+        let tmp = []
+        for i in 0..ls.len() - 1 { tmp.push(ls[i]) }
+        ls = tmp
+    }
+    if ls.len() == 0 { ls = [""] }
+    return ls
+}
+fn save_lines_to(path, ls) {
+    let f = open(path, "w")
+    for i in 0..ls.len() {
+        f.write(ls[i])
+        if i < ls.len() - 1 { f.write("\n") }
+    }
+    f.close()
+}
+fn basename(path) {
+    let i = path.len() - 1
+    while i >= 0 {
+        if path.slice(i, i + 1) == "/" { return path.slice(i + 1, path.len()) }
+        i = i - 1
+    }
+    return path
+}
+fn refresh_file_list() {
+    let all = fs.listdir(root)
+    if all == null { all = [] }
+    let out = []
+    for f in all {
+        if f.starts_with(".") { } else { out.push(f) }
+    }
+    file_list = out
+}
+
+fn term_log(msg) {
+    if terminals.len() == 0 {
+        terminals.push({"name": "bash", "lines": []})
+        active_terminal = 0
+    }
+    terminals[active_terminal]["lines"].push(msg)
+    terminal_visible = true
+}
+
+fn show_error(msg) {
+    term_log("[error] " + msg)
+}
+
+// ======================== Вкладки ========================
+fn save_active_to_tab() {
+    let t = tabs[active_tab]
+    t["lines"]       = cur_lines
+    t["cur_line"]    = cur_cur_line
+    t["cur_col"]     = cur_cur_col
+    t["scroll_line"] = cur_scroll
+    t["dirty"]       = cur_dirty
+    t["undo"]        = cur_undo
+    t["sel_active"]  = cur_sel_active
+    t["ss_l"] = cur_ss_l; t["ss_c"] = cur_ss_c
+    t["se_l"] = cur_se_l; t["se_c"] = cur_se_c
+}
+fn load_tab_to_active() {
+    let t = tabs[active_tab]
+    cur_path       = t["path"]
+    cur_lines      = t["lines"]
+    cur_cur_line   = t["cur_line"]
+    cur_cur_col    = t["cur_col"]
+    cur_scroll     = t["scroll_line"]
+    cur_dirty      = t["dirty"]
+    cur_undo       = t["undo"]
+    cur_sel_active = t["sel_active"]
+    cur_ss_l = t["ss_l"]; cur_ss_c = t["ss_c"]
+    cur_se_l = t["se_l"]; cur_se_c = t["se_c"]
+}
+fn new_tab(path) {
+    tabs.push({
+        "path": path,
+        "lines": load_lines(path),
+        "cur_line": 0, "cur_col": 0,
+        "scroll_line": 0, "dirty": false, "undo": [],
+        "sel_active": false,
+        "ss_l": 0, "ss_c": 0, "se_l": 0, "se_c": 0,
+    })
+}
+fn open_path_in_tab(path) {
+    if not is_text_ext(path) {
+        show_error("Cannot open binary or unsupported file: " + path)
+        return
+    }
+    for i in 0..tabs.len() {
+        if tabs[i]["path"] == path {
+            if i != active_tab {
+                save_active_to_tab()
+                active_tab = i
+                load_tab_to_active()
+            }
+            return
+        }
+    }
+    save_active_to_tab()
+    new_tab(path)
+    active_tab = tabs.len() - 1
+    load_tab_to_active()
+}
+fn close_tab(i) {
+    if tabs.len() == 1 { return }
+    save_active_to_tab()
+    let n = []
+    for j in 0..tabs.len() { if j != i { n.push(tabs[j]) } }
+    tabs = n
+    if active_tab >= tabs.len() { active_tab = tabs.len() - 1 }
+    else if active_tab > i { active_tab = active_tab - 1 }
+    load_tab_to_active()
+}
+
+// ======================== Selection ========================
+fn selection_empty() { return cur_ss_l == cur_se_l and cur_ss_c == cur_se_c }
+fn has_selection() { return cur_sel_active and not selection_empty() }
+fn sel_clear() {
+    cur_sel_active = false
+    cur_ss_l = cur_cur_line; cur_ss_c = cur_cur_col
+    cur_se_l = cur_cur_line; cur_se_c = cur_cur_col
+}
+fn sel_begin_at_cursor() {
+    cur_ss_l = cur_cur_line; cur_ss_c = cur_cur_col
+    cur_se_l = cur_cur_line; cur_se_c = cur_cur_col
+    cur_sel_active = false
+}
+fn sel_extend_to_cursor() {
+    cur_se_l = cur_cur_line; cur_se_c = cur_cur_col
+    cur_sel_active = not selection_empty()
+}
+fn delete_selection() {
+    if not has_selection() { return }
+    let s_sl = cur_ss_l; let s_sc = cur_ss_c
+    let s_el = cur_se_l; let s_ec = cur_se_c
+    if s_sl > s_el or (s_sl == s_el and s_sc > s_ec) {
+        let tl = s_sl; s_sl = s_el; s_el = tl
+        let tc = s_sc; s_sc = s_ec; s_ec = tc
+    }
+    if s_sl == s_el {
+        let line = cur_lines[s_sl]
+        cur_lines[s_sl] = line.slice(0, s_sc) + line.slice(s_ec, line.len())
+    } else {
+        let first = cur_lines[s_sl].slice(0, s_sc)
+        let last  = cur_lines[s_el].slice(s_ec, cur_lines[s_el].len())
+        cur_lines[s_sl] = first + last
+        let n = []
+        for i in 0..cur_lines.len() {
+            if i <= s_sl or i > s_el { n.push(cur_lines[i]) }
+        }
+        cur_lines = n
+    }
+    cur_cur_line = s_sl
+    cur_cur_col  = s_sc
+    sel_clear()
+    cur_dirty = true
+}
+
+// ======================== Edit ========================
+fn snapshot() {
+    let copy = []
+    for l in cur_lines { copy.push(l) }
+    cur_undo.push([copy, cur_cur_line, cur_cur_col])
+    if cur_undo.len() > undo_max {
+        let n = []
+        for i in 1..cur_undo.len() { n.push(cur_undo[i]) }
+        cur_undo = n
+    }
+}
+fn undo_apply() {
+    if cur_undo.len() == 0 { return }
+    let last = cur_undo[cur_undo.len() - 1]
+    cur_lines = last[0]
+    cur_cur_line = last[1]
+    cur_cur_col = last[2]
+    let n = []
+    for i in 0..cur_undo.len() - 1 { n.push(cur_undo[i]) }
+    cur_undo = n
+    sel_clear()
+    cur_dirty = true
+}
+fn delete_line(idx) {
+    let n = []
+    for i in 0..cur_lines.len() { if i != idx { n.push(cur_lines[i]) } }
+    cur_lines = n
+}
+fn insert_line_at(idx, content) {
+    let n = []
+    let inserted = false
+    for i in 0..cur_lines.len() {
+        if i == idx { n.push(content); inserted = true }
+        n.push(cur_lines[i])
+    }
+    if not inserted { n.push(content) }
+    cur_lines = n
+}
+fn insert_char(ch) {
+    if has_selection() { delete_selection() }
+    let line = cur_lines[cur_cur_line]
+    cur_lines[cur_cur_line] = line.slice(0, cur_cur_col) + ch + line.slice(cur_cur_col, line.len())
+    cur_cur_col = cur_cur_col + ch.len()
+    sel_clear()
+    cur_dirty = true
+}
+fn backspace() {
+    if has_selection() { delete_selection(); return }
+    if cur_cur_col > 0 {
+        let n = prev_char_len(cur_lines[cur_cur_line], cur_cur_col)
+        let line = cur_lines[cur_cur_line]
+        cur_lines[cur_cur_line] = line.slice(0, cur_cur_col - n) + line.slice(cur_cur_col, line.len())
+        cur_cur_col = cur_cur_col - n
+        cur_dirty = true
+    } else if cur_cur_line > 0 {
+        let prev = cur_lines[cur_cur_line - 1]
+        let cur  = cur_lines[cur_cur_line]
+        cur_lines[cur_cur_line - 1] = prev + cur
+        delete_line(cur_cur_line)
+        cur_cur_line = cur_cur_line - 1
+        cur_cur_col = prev.len()
+        cur_dirty = true
+    }
+}
+fn delete_forward() {
+    if has_selection() { delete_selection(); return }
+    let line = cur_lines[cur_cur_line]
+    if cur_cur_col < line.len() {
+        let n = next_char_len(line, cur_cur_col)
+        cur_lines[cur_cur_line] = line.slice(0, cur_cur_col) + line.slice(cur_cur_col + n, line.len())
+        cur_dirty = true
+    } else if cur_cur_line < cur_lines.len() - 1 {
+        cur_lines[cur_cur_line] = line + cur_lines[cur_cur_line + 1]
+        delete_line(cur_cur_line + 1)
+        cur_dirty = true
+    }
+}
+fn enter_newline() {
+    if has_selection() { delete_selection() }
+    let line = cur_lines[cur_cur_line]
+    let before = line.slice(0, cur_cur_col)
+    let after  = line.slice(cur_cur_col, line.len())
+    cur_lines[cur_cur_line] = before
+    insert_line_at(cur_cur_line + 1, after)
+    cur_cur_line = cur_cur_line + 1
+    cur_cur_col = 0
+    sel_clear()
+    cur_dirty = true
+}
+fn insert_tab() { insert_char("    ") }
+fn move_left() {
+    if cur_cur_col > 0 {
+        let n = prev_char_len(cur_lines[cur_cur_line], cur_cur_col)
+        cur_cur_col = cur_cur_col - n
+    } else if cur_cur_line > 0 {
+        cur_cur_line = cur_cur_line - 1
+        cur_cur_col = cur_lines[cur_cur_line].len()
+    }
+}
+fn move_right() {
+    let line = cur_lines[cur_cur_line]
+    if cur_cur_col < line.len() {
+        let n = next_char_len(line, cur_cur_col)
+        cur_cur_col = cur_cur_col + n
+    } else if cur_cur_line < cur_lines.len() - 1 {
+        cur_cur_line = cur_cur_line + 1
+        cur_cur_col = 0
+    }
+}
+fn move_up() {
+    if cur_cur_line > 0 {
+        cur_cur_line = cur_cur_line - 1
+        let len = cur_lines[cur_cur_line].len()
+        if cur_cur_col > len { cur_cur_col = len }
+        cur_cur_col = snap_col(cur_lines[cur_cur_line], cur_cur_col)
+    }
+}
+fn move_down() {
+    if cur_cur_line < cur_lines.len() - 1 {
+        cur_cur_line = cur_cur_line + 1
+        let len = cur_lines[cur_cur_line].len()
+        if cur_cur_col > len { cur_cur_col = len }
+        cur_cur_col = snap_col(cur_lines[cur_cur_line], cur_cur_col)
+    }
+}
+fn move_home() { cur_cur_col = 0 }
+fn move_end()  { cur_cur_col = cur_lines[cur_cur_line].len() }
+
+// ======================== Лексер ========================
+let KEYWORDS = ["fn", "let", "if", "else", "while", "for", "in", "return",
+                "true", "false", "null", "break", "continue", "use",
+                "match", "import", "try", "catch", "throw", "and", "or", "not"]
+fn is_kw(w) { for k in KEYWORDS { if k == w { return true } } return false }
+fn is_digit(o) { return o >= 48 and o <= 57 }
+fn is_upper(o) { return o >= 65 and o <= 90 }
+fn is_lower(o) { return o >= 97 and o <= 122 }
+fn has_non_ascii(s) {
+    for i in 0..s.len() { if ord(s.slice(i, i + 1)) >= 128 { return true } }
+    return false
+}
+fn lex_line(s) {
+    if s.len() == 0 { return [] }
+    if has_non_ascii(s) { return [[s, TEXT_FG]] }
+    let segs = []
+    let n = s.len()
+    let i = 0
+    while i < n {
+        let c = s.slice(i, i + 1)
+        let oc = ord(c)
+        if oc == 47 and i + 1 < n and s.slice(i + 1, i + 2) == "/" {
+            segs.push([s.slice(i, n), C_COMMENT]); i = n
+        } else if oc == 34 {
+            let j = i + 1
+            while j < n and ord(s.slice(j, j + 1)) != 34 {
+                if ord(s.slice(j, j + 1)) == 92 and j + 1 < n { j = j + 2 } else { j = j + 1 }
+            }
+            if j < n { j = j + 1 }
+            segs.push([s.slice(i, j), C_STRING]); i = j
+        } else if is_digit(oc) {
+            let j = i + 1
+            while j < n and (is_digit(ord(s.slice(j, j + 1))) or ord(s.slice(j, j + 1)) == 46) { j = j + 1 }
+            segs.push([s.slice(i, j), C_NUMBER]); i = j
+        } else if oc == 95 or is_upper(oc) or is_lower(oc) {
+            let j = i + 1
+            while j < n {
+                let oj = ord(s.slice(j, j + 1))
+                if is_upper(oj) or is_lower(oj) or is_digit(oj) or oj == 95 { j = j + 1 } else { break }
+            }
+            let word = s.slice(i, j)
+            let color = C_IDENT
+            if is_kw(word) { color = C_KEYWORD }
+            else if j < n and ord(s.slice(j, j + 1)) == 40 { color = C_FUNC }
+            segs.push([word, color]); i = j
+        } else {
+            segs.push([c, TEXT_FG]); i = i + 1
+        }
+    }
+    return segs
+}
+
+// ======================== File icons ========================
+fn file_marker_color(f) {
+    if f.ends_with(".lolli") { return [240, 200, 80] }
+    if f.ends_with(".txt")   { return [220, 220, 220] }
+    if f.ends_with(".md")    { return [100, 180, 255] }
+    if f.ends_with(".json")  { return [220, 220, 100] }
+    if f.ends_with(".c") or f.ends_with(".h") or f.ends_with(".cpp") { return [120, 200, 160] }
+    if f.ends_with(".py")    { return [100, 180, 220] }
+    if f.ends_with(".o") or f.ends_with(".so") { return [180, 100, 100] }
+    return [130, 130, 130]
+}
+
+// ======================== Диалоги ========================
+fn has_zenity() {
+    let r = os.exec("command -v zenity")
+    return r.len() > 0 and r[0].len() > 0
+}
+fn has_kdialog() {
+    let r = os.exec("command -v kdialog")
+    return r.len() > 0 and r[0].len() > 0
+}
+fn dialog_open_file() {
+    if has_zenity() {
+        let r = os.exec("zenity --file-selection --title='Open File' 2>/dev/null")
+        if r.len() > 0 and r[0].len() > 0 { return r[0] }
+    }
+    if has_kdialog() {
+        let r = os.exec("kdialog --getopenfilename . 2>/dev/null")
+        if r.len() > 0 and r[0].len() > 0 { return r[0] }
+    }
+    return ""
+}
+fn dialog_open_dir() {
+    if has_zenity() {
+        let r = os.exec("zenity --file-selection --directory --title='Open Folder' 2>/dev/null")
+        if r.len() > 0 and r[0].len() > 0 { return r[0] }
+    }
+    if has_kdialog() {
+        let r = os.exec("kdialog --getexistingdirectory . 2>/dev/null")
+        if r.len() > 0 and r[0].len() > 0 { return r[0] }
+    }
+    return ""
+}
+
+// ======================== Действия ========================
+fn action_new_text() {
+    let n = tabs.len()
+    let p = root + "/untitled_" + str(n) + ".txt"
+    if not fs.exists(p) {
+        let f = open(p, "w"); f.write(""); f.close()
+    }
+    open_path_in_tab(p)
+    refresh_file_list()
+}
+fn action_new_lolli() {
+    let n = tabs.len()
+    let p = root + "/untitled_" + str(n) + ".lolli"
+    if not fs.exists(p) {
+        let f = open(p, "w"); f.write("// new lolli file\n"); f.close()
+    }
+    open_path_in_tab(p)
+    refresh_file_list()
+}
+fn action_open_file() {
+    let path = dialog_open_file()
+    if path.len() > 0 { open_path_in_tab(path) }
+}
+fn action_open_project() {
+    let path = dialog_open_dir()
+    if path.len() > 0 {
+        root = path
+        refresh_file_list()
+        term_cwd = path
+    }
+}
+fn action_save() {
+    if cur_path == "" { return }
+    try { save_lines_to(cur_path, cur_lines); cur_dirty = false }
+    catch e { print("save:", e) }
+}
+fn action_save_all() {
+    save_active_to_tab()
+    for i in 0..tabs.len() {
+        let t = tabs[i]
+        if t["path"] != "" and t["dirty"] {
+            try { save_lines_to(t["path"], t["lines"]); t["dirty"] = false }
+            catch e { print("save all:", e) }
+        }
+    }
+    cur_dirty = tabs[active_tab]["dirty"]
+}
+fn action_toggle_terminal() { terminal_visible = not terminal_visible }
+fn action_new_terminal() {
+    terminals.push({"name": "bash " + str(terminals.len() + 1), "lines": []})
+    active_terminal = terminals.len() - 1
+    terminal_visible = true
+    term_focused = true
+}
+fn action_run_file() {
+    if cur_path == "" { return }
+    terminal_visible = true
+    terminals.push({"name": "Run", "lines": []})
+    active_terminal = terminals.len() - 1
+    terminals[active_terminal]["lines"].push("$ ./lolli " + cur_path)
+    try {
+        let out = os.exec("./lolli " + cur_path + " 2>&1")
+        for l in out { terminals[active_terminal]["lines"].push(l) }
+        terminals[active_terminal]["lines"].push("[exit]")
+    } catch e {
+        terminals[active_terminal]["lines"].push("error: " + str(e))
+    }
+}
+
+// ======================== Терминал: выполнение ========================
+fn run_terminal_command(cmd) {
+    if terminals.len() == 0 {
+        terminals.push({"name": "bash", "lines": []})
+        active_terminal = 0
+    }
+    let lines = terminals[active_terminal]["lines"]
+    if cmd.len() == 0 { return }
+
+    lines.push(term_cwd + " $ " + cmd)
+
+    if cmd == "clear" or cmd == "cls" {
+        terminals[active_terminal]["lines"] = []
+        return
+    }
+    if cmd == "pwd" {
+        lines.push(term_cwd)
+        return
+    }
+    if cmd == "exit" {
+        terminal_visible = false
+        return
+    }
+    if cmd.starts_with("cd ") {
+        let target = cmd.slice(3, cmd.len()).trim()
+        let full = target
+        if not target.starts_with("/") {
+            full = term_cwd + "/" + target
+        }
+        let t = os.exec("test -d '" + full + "' && echo yes || echo no")
+        if t.len() > 0 and t[0] == "yes" {
+            term_cwd = full
+        } else {
+            lines.push("cd: " + target + ": no such directory")
+        }
+        return
+    }
+
+    let full_cmd = "cd '" + term_cwd + "' && " + cmd + " 2>&1"
+    let out = os.exec(full_cmd)
+    for l in out { lines.push(l) }
+}
+
+fn dispatch_menu(menu, idx) {
+    if menu == "file" {
+        if idx == 0 { action_new_text() }
+        else if idx == 1 { action_new_lolli() }
+        else if idx == 2 { action_open_file() }
+        else if idx == 3 { action_open_project() }
+        else if idx == 4 { action_save() }
+        else if idx == 5 { action_save_all() }
+    } else if menu == "view" {
+        if idx == 0 { action_toggle_terminal() }
+        else if idx == 1 { action_new_terminal() }
+        else if idx == 2 { action_run_file() }
+    }
+}
+
+// ======================== Рендер: меню ========================
+fn file_x() { return 8 }
+fn view_x() { return 68 }
+
+fn draw_menubar() {
+    ui.draw_rect(win, 0, 0, cur_w, MENU_H, MENU_BG[0], MENU_BG[1], MENU_BG[2])
+    let fx = file_x()
+    let vx = view_x()
+    if menu_open == "file" {
+        ui.draw_rect(win, fx - 6, 0, 52, MENU_H, MENU_BG_H[0], MENU_BG_H[1], MENU_BG_H[2])
+    }
+    ui.draw_text(win, fx, ASCENT + 8, "File", MENU_FG[0], MENU_FG[1], MENU_FG[2])
+    if menu_open == "view" {
+        ui.draw_rect(win, vx - 6, 0, 56, MENU_H, MENU_BG_H[0], MENU_BG_H[1], MENU_BG_H[2])
+    }
+    ui.draw_text(win, vx, ASCENT + 8, "View", MENU_FG[0], MENU_FG[1], MENU_FG[2])
+
+    let title = basename(cur_path)
+    if cur_dirty { title = title + " *" }
+    let tw = ui.measure_text(win, title)["w"]
+    ui.draw_text(win, cur_w - tw - 14, ASCENT + 8, title,
+                 MENU_FG_DIM[0], MENU_FG_DIM[1], MENU_FG_DIM[2])
+}
+
+fn draw_dropdown() {
+    if menu_open == "" { return }
+    let items = menu_items_view
+    if menu_open == "file" { items = menu_items_file }
+    let dx = view_x() - 6
+    if menu_open == "file" { dx = file_x() - 6 }
+    let dh = items.len() * DROP_ITEM_H + 8
+    ui.draw_rect(win, dx, MENU_H, DROP_W, dh, DROP_BG[0], DROP_BG[1], DROP_BG[2])
+    ui.draw_rect_outline(win, dx, MENU_H, DROP_W, dh,
+                         DROP_BORDER[0], DROP_BORDER[1], DROP_BORDER[2])
+    let iy = MENU_H + 4
+    for i in 0..items.len() {
+        ui.draw_text(win, dx + 12, iy + ASCENT + 2, items[i],
+                     DROP_FG[0], DROP_FG[1], DROP_FG[2])
+        iy = iy + DROP_ITEM_H
+    }
+}
+
+// ======================== Рендер: вкладки ========================
+fn tab_width_for(name) { return ui.measure_text(win, name)["w"] + 44 }
+fn tab_ranges() {
+    let r = []
+    let x = 0
+    for i in 0..tabs.len() {
+        let name = basename(tabs[i]["path"])
+        if tabs[i]["dirty"] { name = name + " *" }
+        let tw = tab_width_for(name)
+        r.push([x, x + tw])
+        x = x + tw
+    }
+    return r
+}
+fn draw_tabs_bar() {
+    ui.draw_rect(win, 0, MENU_H, cur_w, TAB_H, TAB_BG[0], TAB_BG[1], TAB_BG[2])
+    let ranges = tab_ranges()
+    for i in 0..tabs.len() {
+        let x0 = ranges[i][0]
+        let x1 = ranges[i][1]
+        let tw = x1 - x0
+        let name = basename(tabs[i]["path"])
+        if tabs[i]["dirty"] { name = name + " *" }
+        if i == active_tab {
+            ui.draw_rect(win, x0, MENU_H, tw, TAB_H, TAB_BG_A[0], TAB_BG_A[1], TAB_BG_A[2])
+            ui.draw_rect(win, x0, MENU_H, tw, 2, TAB_ACCENT[0], TAB_ACCENT[1], TAB_ACCENT[2])
+        } else {
+            ui.draw_rect(win, x0, MENU_H, tw, TAB_H, TAB_BG[0], TAB_BG[1], TAB_BG[2])
+        }
+        let fg = TAB_FG
+        if i == active_tab { fg = TAB_FG_A }
+        ui.draw_text(win, x0 + 12, MENU_H + ASCENT + 6, name, fg[0], fg[1], fg[2])
+        ui.draw_text(win, x1 - 20, MENU_H + ASCENT + 6, "x", 150, 150, 150)
+    }
+    ui.draw_rect(win, 0, MENU_H + TAB_H - 1, cur_w, 1, 60, 60, 60)
+}
+
+// ======================== Рендер: sidebar ========================
+fn draw_sidebar(ed_top, ed_bot) {
+    ui.draw_rect(win, 0, ed_top, SIDEBAR_W, ed_bot - ed_top,
+                 SIDEBAR_BG[0], SIDEBAR_BG[1], SIDEBAR_BG[2])
+    ui.draw_text(win, 12, ed_top + ASCENT + 6, "FILES",
+                 MENU_FG_DIM[0], MENU_FG_DIM[1], MENU_FG_DIM[2])
+    let root_show = root
+    if root_show.len() > 26 { root_show = "..." + root_show.slice(root_show.len() - 23, root_show.len()) }
+    ui.draw_text(win, 12, ed_top + 2 * (ASCENT + 6) + 4, root_show, 140, 140, 140)
+
+    let y = ed_top + 3 * (ASCENT + 6) + 10
+    for i in 0..file_list.len() {
+        let f = file_list[i]
+        if y + ASCENT + 4 > ed_bot { break }
+        let p = root + "/" + f
+        let is_open = false
+        for t in tabs { if t["path"] == p { is_open = true } }
+
+        if is_open {
+            ui.draw_rect(win, 0, y - ASCENT + 2, SIDEBAR_W, ASCENT + 4,
+                         SIDEBAR_SEL[0], SIDEBAR_SEL[1], SIDEBAR_SEL[2])
+        }
+
+        let is_lolli = f.ends_with(".lolli")
+        let icon_size = ASCENT + 2
+        let icon_y = y - ASCENT + 1
+        if is_lolli and LOLLI_ICON != "" {
+            let ok = ui.draw_image(win, 6, icon_y, LOLLI_ICON, icon_size, icon_size)
+            if not ok {
+                let col = [240, 200, 80]
+                ui.draw_rect(win, 8, y - ASCENT + 4, 6, ASCENT - 6, col[0], col[1], col[2])
+            }
+        } else {
+            let col = file_marker_color(f)
+            ui.draw_rect(win, 8, y - ASCENT + 4, 6, ASCENT - 6, col[0], col[1], col[2])
+        }
+        ui.draw_text(win, 28, y, f, SIDEBAR_FG[0], SIDEBAR_FG[1], SIDEBAR_FG[2])
+        y = y + (ASCENT + 8)
+    }
+}
+// ======================== Рендер: терминал ========================
+fn draw_terminal(ed_bot, status_y) {
+    let ty = status_y - TERM_H
+    let border_col = TERM_TAB[0]
+    if term_focused { border_col = [0, 122, 204] }
+    ui.draw_rect(win, 0, ty, cur_w, 2, border_col[0], border_col[1], border_col[2])
+    ui.draw_rect(win, 0, ty, cur_w, TERM_H, TERM_BG[0], TERM_BG[1], TERM_BG[2])
+    let tab_h_t = 26
+    let tx = 0
+    for i in 0..terminals.len() {
+        let tw = 130
+        let bg = TERM_TAB
+        if i == active_terminal { bg = TERM_TAB_A }
+        ui.draw_rect(win, tx, ty, tw, tab_h_t, bg[0], bg[1], bg[2])
+        ui.draw_text(win, tx + 12, ty + ASCENT + 4, terminals[i]["name"], 220, 220, 220)
+        tx = tx + tw
+    }
+    ui.draw_text(win, tx + 12, ty + ASCENT + 4, "+", 150, 220, 150)
+
+    if terminals.len() == 0 { return }
+    let lines = terminals[active_terminal]["lines"]
+    let visible_h = TERM_H - tab_h_t - (ASCENT + 8) - 6
+    let max_lines = visible_h / (ASCENT + 3)
+    let start = lines.len() - max_lines
+    if start < 0 { start = 0 }
+    let oy = ty + tab_h_t + 6
+    for i in start..lines.len() {
+        let col = TERM_FG
+        let ln = lines[i]
+        if ln.starts_with("$ ") or ln.ends_with(" $ " + "") { col = TERM_CMD }
+        if ln.starts_with("cd: ") or ln.starts_with("[error]") { col = TERM_ERR }
+        ui.draw_text(win, 10, oy + ASCENT, ln, col[0], col[1], col[2])
+        oy = oy + (ASCENT + 3)
+    }
+
+    // prompt
+    let prompt = term_cwd + " $ " + term_input
+    let cursor_blink = (time.now() / 500) % 2
+    ui.draw_text(win, 10, oy + ASCENT, prompt,
+                 TERM_CMD[0], TERM_CMD[1], TERM_CMD[2])
+    if term_focused and cursor_blink == 0 {
+        let pw = ui.measure_text(win, prompt)["w"]
+        ui.draw_rect(win, 10 + pw + 1, oy + ASCENT - 12, 2, ASCENT + 2,
+                     220, 220, 220)
+    }
+}
+
+// ======================== Рендер: редактор ========================
+fn draw_editor(ed_top, ed_bot) {
+    let ed_x = SIDEBAR_W
+    let ed_w = cur_w - SIDEBAR_W
+    ui.draw_rect(win, ed_x, ed_top, GUTTER_W, ed_bot - ed_top,
+                 GUTTER_BG[0], GUTTER_BG[1], GUTTER_BG[2])
+    let lines_visible = (ed_bot - ed_top) / LINE_H
+    if lines_visible < 1 { lines_visible = 1 }
+    if cur_cur_line < cur_scroll { cur_scroll = cur_cur_line }
+    if cur_cur_line >= cur_scroll + lines_visible {
+        cur_scroll = cur_cur_line - lines_visible + 1
+    }
+    if cur_scroll < 0 { cur_scroll = 0 }
+
+    let s_sl = cur_ss_l; let s_sc = cur_ss_c
+    let s_el = cur_se_l; let s_ec = cur_se_c
+    if s_sl > s_el or (s_sl == s_el and s_sc > s_ec) {
+        let tl = s_sl; s_sl = s_el; s_el = tl
+        let tc = s_sc; s_sc = s_ec; s_ec = tc
+    }
+    let draw_sel = cur_sel_active and not (s_sl == s_el and s_sc == s_ec)
+    let first_baseline = ed_top + TOP_PAD + ASCENT
+    let text_base_x = ed_x + GUTTER_W + PAD_LEFT
+
+    for idx in 0..lines_visible {
+        let line_idx = cur_scroll + idx
+        if line_idx >= cur_lines.len() { break }
+        let cy = first_baseline + idx * LINE_H
+        if line_idx == cur_cur_line {
+            ui.draw_rect(win, ed_x + GUTTER_W, cy - ASCENT,
+                         ed_w - GUTTER_W, ASCENT + DESCENT,
+                         CURRENT_BG[0], CURRENT_BG[1], CURRENT_BG[2])
+        }
+        if draw_sel and line_idx >= s_sl and line_idx <= s_el {
+            let lt = cur_lines[line_idx]
+            let x_a = 0
+            let x_b = lt.len()
+            if line_idx == s_sl { x_a = s_sc }
+            if line_idx == s_el { x_b = s_ec }
+            if x_a > x_b { let t = x_a; x_a = x_b; x_b = t }
+            let pa = lt.slice(0, x_a)
+            let pb = lt.slice(0, x_b)
+            let px_a = text_base_x + ui.measure_text(win, pa)["w"]
+            let px_b = text_base_x + ui.measure_text(win, pb)["w"]
+            if px_b > px_a {
+                ui.draw_rect(win, px_a, cy - ASCENT, px_b - px_a,
+                             ASCENT + DESCENT,
+                             SELECT_BG[0], SELECT_BG[1], SELECT_BG[2])
+            }
+        }
+        let num_str = str(line_idx + 1)
+        let num_w = ui.measure_text(win, num_str)["w"]
+        let nc = GUTTER_FG
+        if line_idx == cur_cur_line { nc = GUTTER_FG_A }
+        ui.draw_text(win, ed_x + GUTTER_W - num_w - 10, cy, num_str, nc[0], nc[1], nc[2])
+        let segs = lex_line(cur_lines[line_idx])
+        let tx = text_base_x
+        for seg in segs {
+            let txt = seg[0]
+            let col = seg[1]
+            ui.draw_text(win, tx, cy, txt, col[0], col[1], col[2])
+            if has_non_ascii(txt) {
+                tx = tx + ui.measure_text(win, txt)["w"]
+            } else {
+                tx = tx + txt.len() * FONT_W
+            }
+        }
+    }
+
+    if not has_selection() and not term_focused and cur_cur_line >= cur_scroll and cur_cur_line < cur_scroll + lines_visible {
+        let cy = first_baseline + (cur_cur_line - cur_scroll) * LINE_H
+        let safe_col = snap_col(cur_lines[cur_cur_line], cur_cur_col)
+        let before = cur_lines[cur_cur_line].slice(0, safe_col)
+        let bw = ui.measure_text(win, before)["w"]
+        ui.draw_rect(win, text_base_x + bw, cy - ASCENT, 2, ASCENT + DESCENT,
+                     CURSOR_FG[0], CURSOR_FG[1], CURSOR_FG[2])
+    }
+}
+
+// ======================== Рендер общий ========================
+fn draw_frame(win) {
+    ui.clear(win, BG[0], BG[1], BG[2])
+    let status_y = cur_h - STATUS_H
+    let term_offset = 0
+    if terminal_visible { term_offset = TERM_H }
+    let ed_top = MENU_H + TAB_H
+    let ed_bot = status_y - term_offset
+    draw_tabs_bar()
+    draw_sidebar(ed_top, ed_bot)
+    draw_editor(ed_top, ed_bot)
+    if terminal_visible { draw_terminal(ed_bot, status_y) }
+    ui.draw_rect(win, 0, status_y, cur_w, STATUS_H,
+                 STATUS_BG[0], STATUS_BG[1], STATUS_BG[2])
+    let focus_info = "EDITOR"
+    if term_focused { focus_info = "TERMINAL" }
+    let status = "  Ln " + str(cur_cur_line + 1) + ", Col " + str(cur_cur_col + 1) +
+                 "  |  " + focus_info + "  |  " + basename(cur_path) +
+                 "  |  " + str(tabs.len()) + " tabs"
+    ui.draw_text(win, 0, status_y + ASCENT + 4, status,
+                 STATUS_FG[0], STATUS_FG[1], STATUS_FG[2])
+    draw_menubar()
+    draw_dropdown()
+}
+
+// ======================== Клик ========================
+fn handle_menu_click(x, y) {
+    if y < MENU_H {
+        let fx = file_x()
+        let vx = view_x()
+        if x >= fx - 6 and x < fx + 44 {
+            if menu_open == "file" { menu_open = "" } else { menu_open = "file" }
+            return true
+        }
+        if x >= vx - 6 and x < vx + 50 {
+            if menu_open == "view" { menu_open = "" } else { menu_open = "view" }
+            return true
+        }
+        menu_open = ""
+        return false
+    }
+    if menu_open != "" {
+        let items = menu_items_view
+        if menu_open == "file" { items = menu_items_file }
+        let dx = view_x() - 6
+        if menu_open == "file" { dx = file_x() - 6 }
+        if x >= dx and x < dx + DROP_W and y >= MENU_H {
+            let idx = math.floor((y - MENU_H - 4) / DROP_ITEM_H)
+            if idx >= 0 and idx < items.len() {
+                let m = menu_open
+                menu_open = ""
+                dispatch_menu(m, idx)
+                return true
+            }
+        }
+        menu_open = ""
+        return false
+    }
+    return false
+}
+
+fn handle_click(ev) {
+    let x = ev["x"]
+    let y = ev["y"]
+    let btn = ev["button"]
+    if btn == 1 and handle_menu_click(x, y) { return }
+
+    let status_y = cur_h - STATUS_H
+    let term_offset = 0
+    if terminal_visible { term_offset = TERM_H }
+    let ed_top = MENU_H + TAB_H
+    let ed_bot = status_y - term_offset
+
+    if y >= MENU_H and y < MENU_H + TAB_H and btn == 1 {
+        let ranges = tab_ranges()
+        for i in 0..tabs.len() {
+            if x >= ranges[i][0] and x < ranges[i][1] {
+                if x > ranges[i][1] - 25 { close_tab(i) }
+                else if i != active_tab {
+                    save_active_to_tab()
+                    active_tab = i
+                    load_tab_to_active()
+                }
+                return
+            }
+        }
+    }
+
+    if x < SIDEBAR_W and y >= ed_top and y < ed_bot and btn == 1 {
+        let fy = ed_top + 3 * (ASCENT + 6) + 10
+        for i in 0..file_list.len() {
+            let item_top = fy - ASCENT - 2
+            if y >= item_top and y < item_top + ASCENT + 8 {
+                open_path_in_tab(root + "/" + file_list[i])
+                return
+            }
+            fy = fy + (ASCENT + 8)
+        }
+        return
+    }
+
+    if terminal_visible and y >= ed_bot and y < status_y {
+        let tab_h_t = 26
+        let ty = ed_bot
+        if y >= ty and y < ty + tab_h_t {
+            let tx = 0
+            for i in 0..terminals.len() {
+                if x >= tx and x < tx + 130 {
+                    active_terminal = i
+                    term_focused = true
+                    return
+                }
+                tx = tx + 130
+            }
+            if x >= tx and x < tx + 40 {
+                action_new_terminal()
+                return
+            }
+        }
+        term_focused = true
+        return
+    }
+
+    if x >= SIDEBAR_W and y >= ed_top and y < ed_bot {
+        if btn == 1 {
+            term_focused = false
+            set_cursor_from_xy(x - SIDEBAR_W, y, ed_top)
+            let m = ev["mod"]
+            if m % 2 == 1 {
+                if not cur_sel_active {
+                    cur_ss_l = cur_cur_line; cur_ss_c = cur_cur_col
+                    cur_se_l = cur_cur_line; cur_se_c = cur_cur_col
+                    cur_sel_active = true
+                } else { sel_extend_to_cursor() }
+            } else { sel_begin_at_cursor() }
+            mouse_down = true
+        } else if btn == 4 {
+            if cur_scroll > 0 { cur_scroll = cur_scroll - 1 }
+        } else if btn == 5 {
+            if cur_scroll < cur_lines.len() - 1 { cur_scroll = cur_scroll + 1 }
+        }
+    }
+}
+
+fn set_cursor_from_xy(x, y, ed_top) {
+    let first_baseline = ed_top + TOP_PAD + ASCENT
+    let rel_y = y - (first_baseline - ASCENT)
+    if rel_y < 0 { rel_y = 0 }
+    let idx = math.floor(rel_y / LINE_H)
+    let line_idx = math.floor(cur_scroll + idx)
+    if line_idx >= cur_lines.len() { line_idx = cur_lines.len() - 1 }
+    if line_idx < 0 { line_idx = 0 }
+    cur_cur_line = line_idx
+    let text_base_x = GUTTER_W + PAD_LEFT
+    if x <= text_base_x { cur_cur_col = 0; return }
+    let line = cur_lines[cur_cur_line]
+    let col = 0
+    let acc = text_base_x
+    while col < line.len() {
+        let n = next_char_len(line, col)
+        let ch = line.slice(col, col + n)
+        let cw = ui.measure_text(win, ch)["w"]
+        if x < acc + cw / 2 { break }
+        acc = acc + cw
+        col = col + n
+    }
+    cur_cur_col = col
+}
+
+// ======================== Клавиши ========================
+fn handle_key(ev) {
+    let sym = ev["sym"]
+    let ch  = ev["char"]
+    let m   = ev["mod"]
+    let ctrl  = (m / 4) % 2
+    let shift = m % 2
+
+    if ctrl == 1 {
+        if sym == 115 { action_save() }
+        else if sym == 113 { running = false }
+        else if sym == 122 { undo_apply() }
+        else if sym == 119 { close_tab(active_tab) }
+        else if sym == 116 { action_new_lolli() }
+        else if sym == 110 { action_new_text() }
+        else if sym == 114 { action_run_file() }
+        else if sym == 96 { action_toggle_terminal() }
+        else if sym == 97 {
+            if cur_lines.len() > 0 {
+                cur_ss_l = 0; cur_ss_c = 0
+                cur_se_l = cur_lines.len() - 1
+                cur_se_c = cur_lines[cur_se_l].len()
+                cur_sel_active = true
+                cur_cur_line = cur_se_l
+                cur_cur_col  = cur_se_c
+            }
+        }
+        return
+    }
+
+    // Ввод в терминал
+    if term_focused {
+        if sym == K_BKSP {
+            if term_input.len() > 0 {
+                let n = prev_char_len(term_input, term_input.len())
+                term_input = term_input.slice(0, term_input.len() - n)
+            }
+            return
+        }
+        if sym == K_ENTER {
+            run_terminal_command(term_input)
+            term_input = ""
+            return
+        }
+        if ch.len() > 0 {
+            term_input = term_input + ch
+            return
+        }
+        return
+    }
+
+    // Редактор
+    let is_nav = sym == K_LEFT or sym == K_RIGHT or sym == K_UP or sym == K_DOWN or
+                 sym == K_HOME or sym == K_END or sym == K_PGUP or sym == K_PGDN
+    if is_nav {
+        if shift == 1 and not cur_sel_active {
+            cur_ss_l = cur_cur_line; cur_ss_c = cur_cur_col
+            cur_se_l = cur_cur_line; cur_se_c = cur_cur_col
+            cur_sel_active = true
+        }
+        if sym == K_LEFT  { move_left() }
+        else if sym == K_RIGHT { move_right() }
+        else if sym == K_UP    { move_up() }
+        else if sym == K_DOWN  { move_down() }
+        else if sym == K_HOME  { move_home() }
+        else if sym == K_END   { move_end() }
+        else if sym == K_PGUP  {
+            let n = (cur_h - MENU_H - TAB_H - STATUS_H) / LINE_H
+            for i in 0..n { move_up() }
+        } else if sym == K_PGDN {
+            let n = (cur_h - MENU_H - TAB_H - STATUS_H) / LINE_H
+            for i in 0..n { move_down() }
+        }
+        if shift == 1 { sel_extend_to_cursor() } else { sel_clear() }
+        return
+    }
+
+    if sym == K_BKSP  { snapshot(); backspace() }
+    else if sym == K_DEL   { snapshot(); delete_forward() }
+    else if sym == K_ENTER { snapshot(); enter_newline() }
+    else if sym == K_TAB   { snapshot(); insert_tab() }
+    else if ch.len() > 0   { snapshot(); insert_char(ch) }
+}
+
+// ======================== Запуск ========================
+refresh_file_list()
+terminals.push({"name": "bash", "lines": []})
+active_terminal = 0
+
+try {
+    new_tab("examples/lolli_code.lolli")
+    new_tab("examples/hello.lolli")
+} catch e {
+    print("init tabs error:", e)
+}
+active_tab = 0
+load_tab_to_active()
+
+let win = ui.create_window(cur_w, cur_h, "Lolli Code")
+
+let LOLLI_ICON = ""
+let LOLLI_ICON_CANDIDATES = [
+    "/home/vcheeto/Documents/project/Loli/invoke64_64.png",
+    "/home/vcheeto/Documents/project/Loli/invoke128_128.png",
+    "/home/vcheeto/Documents/project/Loli/invoke_256.png",
+    "/home/vcheeto/Documents/project/Loli/invoke.png",
+    "/home/vcheeto/Documents/project/Loli/incoke_16.png",
+    "/home/vcheeto/Documents/project/Loli/incoke_32.png",
+    "/home/vcheeto/Documents/project/Loli/incoke_48.png",
+    "/home/vcheeto/Documents/project/Loli/incoke_64.png",
+    "/home/vcheeto/Documents/project/Loli/incoke_128.png",
+    "/home/vcheeto/Documents/project/Loli/incoke_256.png",
+    "/home/vcheeto/Documents/project/Loli/incoke.png",
+]
+try {
+    let ok = ui.set_icon(win, LOLLI_ICON_CANDIDATES)
+    print("set_icon loaded any:", ok)
+} catch e { print("icon error:", e) }
+
+let fm = ui.font_metrics(win)
+for p in LOLLI_ICON_CANDIDATES {
+    if fs.exists(p) { LOLLI_ICON = p; break }
+}
+print("Lolli icon:", LOLLI_ICON)
+let ASCENT  = fm["ascent"]
+let DESCENT = fm["descent"]
+let LINE_H  = ASCENT + DESCENT + 3
+let TOP_PAD = 4
+let FONT_W  = ui.measure_text(win, "M")["w"]
+
+while running {
+    let had_ev = false
+    let ev = ui.poll_event_full(win)
+
+    while ev != null {
+        had_ev = true
+        if ev["type"] == "close" { running = false }
+        else if ev["type"] == "resize" {
+            cur_w = ev["w"]; cur_h = ev["h"]
+            let fm2 = ui.font_metrics(win)
+            ASCENT  = fm2["ascent"]
+            DESCENT = fm2["descent"]
+            LINE_H  = ASCENT + DESCENT + 3
+        } else if ev["type"] == "key" { handle_key(ev) }
+        else if ev["type"] == "click" { handle_click(ev) }
+        else if ev["type"] == "motion" {
+            if mouse_down {
+                let ed_top = MENU_H + TAB_H
+                let status_y = cur_h - STATUS_H
+                let term_offset = 0
+                if terminal_visible { term_offset = TERM_H }
+                let ed_bot = status_y - term_offset
+                if ev["y"] >= ed_top and ev["y"] < ed_bot {
+                    set_cursor_from_xy(ev["x"] - SIDEBAR_W, ev["y"], ed_top)
+                    sel_extend_to_cursor()
+                }
+            }
+        } else if ev["type"] == "release" { mouse_down = false }
+
+        ev = ui.poll_event_full(win)
+    }
+
+    if had_ev or redraw {
+        draw_frame(win)
+        ui.present(win)
+        redraw = false
+    }
+    if had_ev { time.sleep(2) } else { time.sleep(16) }
+}
+
+ui.close(win)

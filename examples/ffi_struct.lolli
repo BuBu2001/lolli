@@ -1,0 +1,43 @@
+// Тест 1: структура Point { int x, y; }
+let Point = ffi.struct([["x","i"],["y","i"]])
+print("Point.size() =", Point.size())
+print("Point.align() =", Point.align())
+print("Point.offset(x) =", Point.offset("x"))
+print("Point.offset(y) =", Point.offset("y"))
+print("Point.fields() =", Point.fields())
+
+let p = Point.new()
+Point.set(p, "x", 10)
+Point.set(p, "y", -20)
+print("p.x =", Point.get(p, "x"))
+print("p.y =", Point.get(p, "y"))
+Point.free(p)
+
+// Тест 2: struct timeval { time_t tv_sec; suseconds_t tv_usec; }
+let libc = ffi.load("libc.so.6")
+let TimeVal = ffi.struct([["tv_sec","l"],["tv_usec","l"]])
+print("\nTimeVal.size() =", TimeVal.size())
+
+let tv = TimeVal.new()
+let rc = ffi.call(libc, "gettimeofday", "i", ["p", "p"], tv, null)
+print("gettimeofday rc =", rc)
+print("tv_sec =", TimeVal.get(tv, "tv_sec"))
+print("tv_usec =", TimeVal.get(tv, "tv_usec"))
+TimeVal.free(tv)
+
+// Тест 3: mixed alignment { char, int, double }
+let Mix = ffi.struct([["c","b"],["i","i"],["d","d"]])
+print("\nMix layout (c:0, i:4, d:8, size:16):")
+print("  c offset =", Mix.offset("c"))
+print("  i offset =", Mix.offset("i"))
+print("  d offset =", Mix.offset("d"))
+print("  size =", Mix.size())
+
+let m = Mix.new()
+Mix.set(m, "c", 65)
+Mix.set(m, "i", 12345)
+Mix.set(m, "d", 3.14)
+print("  c =", Mix.get(m, "c"))
+print("  i =", Mix.get(m, "i"))
+print("  d =", Mix.get(m, "d"))
+Mix.free(m)

@@ -1,0 +1,30 @@
+// Скрипт без for/fn/try — идёт через VM
+let i = 0
+let sum = 0
+while i < 100000 {
+    sum = sum + i
+    i = i + 1
+}
+print("sum 0..99999 =", sum)
+
+let x = 10
+if x > 5 {
+    print("x is big")
+} else {
+    print("x is small")
+}
+
+let a = 3
+let b = 7
+if a < b {
+    print("a < b")
+}
+
+let s = "abc" + "def"
+print("concat:", s)
+
+// Проверка: скрипт с for идёт через fallback
+let arr = [1, 2, 3]
+for v in arr {
+    print("v =", v)
+}

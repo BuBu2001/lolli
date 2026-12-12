@@ -1,0 +1,13 @@
+let libc = ffi.load("libc.so.6")
+
+// Регистрируем обработчик SIGUSR1 (10)
+let sig_cb = ffi.closure("v", ["i"], fn(sig) {
+    print("[callback] got signal:", sig)
+})
+ffi.call(libc, "signal", "p", ["i", "p"], 10, sig_cb)
+
+// Шлём сигнал сами себе — должен сработать callback
+ffi.call(libc, "raise", "i", ["i"], 10)
+
+print("main done")
+ffi.free(sig_cb)

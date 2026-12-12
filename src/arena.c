@@ -10,7 +10,7 @@ void *arena_alloc(Arena *a, size_t n) {
     if (!a->head || a->head->used + n > a->head->cap) {
         size_t cap = 1 << 16;
         if (cap < n) cap = n;
-        Chunk *c = malloc(sizeof(Chunk) + cap);
+        ArenaChunk *c = malloc(sizeof(ArenaChunk) + cap);
         if (!c) { fprintf(stderr, "lolli: OOM\n"); exit(1); }
         c->next = a->head; c->used = 0; c->cap = cap;
         a->head = c;

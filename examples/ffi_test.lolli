@@ -1,0 +1,42 @@
+print("1. Загружаем libc:")
+let libc = ffi.load("libc.so.6")
+print("  Handle:", libc)
+
+print("\n2. puts() — 1 строковый аргумент, ret int:")
+let rc = ffi.call(libc, "puts", "i", ["s"], "Hello from C! (via puts)")
+print("  puts returned:", rc)
+
+print("\n3. strlen() — 1 строковый аргумент, ret size_t:")
+let len = ffi.call(libc, "strlen", "z", ["s"], "Hello")
+print("  strlen('Hello') =", len)
+
+print("\n4. abs() — 1 int, ret int:")
+print("  abs(-42) =", ffi.call(libc, "abs", "i", ["i"], -42))
+
+print("\n5. printf — 4 аргумента (N-арность):")
+ffi.call(libc, "printf", "i", ["s", "i", "i", "i"],
+         "  a=%d, b=%d, c=%d\n", 10, 20, 30)
+
+print("\n6. open() на несуществующем файле -> errno:")
+let fd = ffi.call(libc, "open", "i", ["s", "i"], "/no/such/file_xyz", 0)
+print("  fd =", fd, " errno =", ffi.errno())
+
+print("\n7. sizeof:")
+print("  int   =", ffi.sizeof("i"))
+print("  long  =", ffi.sizeof("l"))
+print("  double=", ffi.sizeof("d"))
+print("  void* =", ffi.sizeof("p"))
+
+print("\n8. libm: cos и pow (double):")
+let libm = ffi.load("libm.so.6")
+print("  cos(0.0) =", ffi.call(libm, "cos", "d", ["d"], 0.0))
+print("  pow(2,10) =", ffi.call(libm, "pow", "d", ["d", "d"], 2.0, 10.0))
+
+print("\n9. cosf (float, не double):")
+print("  cosf(0.0f) =", ffi.call(libm, "cosf", "f", ["f"], 0.0))
+
+print("\n10. ffi.sym -> прямой указатель на функцию:")
+let strlen_ptr = ffi.sym(libc, "strlen")
+print("  strlen_ptr =", strlen_ptr)
+print("  strlen('abc') через ptr =",
+      ffi.call(strlen_ptr, null, "z", ["s"], "abc"))

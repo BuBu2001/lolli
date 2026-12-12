@@ -34,6 +34,37 @@ static Token *expect(P *p, TokKind k, const char *what) {
     return advance(p);
 }
 
+/* ---------- Type annotations (14a) ---------- */
+static int is_type_name(const char *s) {
+    static const char *names[] = {
+        "int", "float", "str", "bool", "null", "any",
+        "list", "map", "fn", "bytes", "ptr", "window", "struct",
+        NULL
+    };
+    for (int i = 0; names[i]; i++)
+        if (!strcmp(s, names[i])) return 1;
+    return 0;
+}
+
+static const char *parse_type(P *p) {
+    Token *t = peek(p);
+    /* null — это keyword T_NULL, а не T_IDENT */
+    if (t->kind == T_NULL) {
+        advance(p);
+        return "null";
+    }
+    if (t->kind != T_IDENT) {
+        perr(p, "expected type name");
+    }
+    const char *name = arena_strndup(p->a, t->start, t->len);
+    if (!is_type_name(name)) {
+        char buf[128];
+        snprintf(buf, sizeof buf, "unknown type '%s'", name);
+        perr(p, buf);
+    }
+    advance(p);
+    return name;
+}
 static int infix_bp(TokKind k) {
     switch (k) {
         case T_OR: return 1;
@@ -67,10 +98,12 @@ static Node *parse_postfix(P *p, Node *n) {
             call->a = n;
             Node **args = NULL; int na = 0, ca = 0;
             if (!check(p, T_RP)) {
-                do {
+                for (;;) {
                     if (na == ca) { ca = ca ? ca*2 : 4; args = realloc(args, ca*sizeof(Node*)); }
                     args[na++] = parse_expr(p, 0);
-                } while (match(p, T_COMMA));
+                    if (!match(p, T_COMMA)) break;
+                    if (check(p, T_RP)) break;  /* trailing comma */
+                }
             }
             expect(p, T_RP, "expected ')' after arguments");
             call->items = args; call->nitems = na;
@@ -86,14 +119,16 @@ static Node *parse_postfix(P *p, Node *n) {
             Node *m = nnew(p, N_METHOD, n->line);
             m->a = n;
             m->sval = arena_strndup(p->a, method->start, method->len);
-            
+
             expect(p, T_LP, "expected '(' after method name");
             Node **args = NULL; int na = 0, ca = 0;
             if (!check(p, T_RP)) {
-                do {
+                for (;;) {
                     if (na == ca) { ca = ca ? ca*2 : 4; args = realloc(args, ca*sizeof(Node*)); }
                     args[na++] = parse_expr(p, 0);
-                } while (match(p, T_COMMA));
+                    if (!match(p, T_COMMA)) break;
+                    if (check(p, T_RP)) break;  /* trailing comma */
+                }
             }
             expect(p, T_RP, "expected ')'");
             m->items = args; m->nitems = na;
@@ -130,10 +165,12 @@ static Node *parse_primary(P *p) {
         Node *n = nnew(p, N_LIST, line);
         Node **items = NULL; int ni = 0, ci = 0;
         if (!check(p, T_RBK)) {
-            do {
+            for (;;) {
                 if (ni == ci) { ci = ci ? ci*2 : 4; items = realloc(items, ci*sizeof(Node*)); }
                 items[ni++] = parse_expr(p, 0);
-            } while (match(p, T_COMMA));
+                if (!match(p, T_COMMA)) break;
+                if (check(p, T_RBK)) break;  /* trailing comma */
+            }
         }
         expect(p, T_RBK, "expected ']'");
         n->items = items; n->nitems = ni;
@@ -143,17 +180,19 @@ static Node *parse_primary(P *p) {
         Node *n = nnew(p, N_MAP, line);
         Node **keys = NULL, **vals = NULL; int nk = 0, ck = 0;
         if (!check(p, T_RB)) {
-            do {
-                if (nk == ck) { 
-                    ck = ck ? ck*2 : 4; 
-                    keys = realloc(keys, ck*sizeof(Node*)); 
-                    vals = realloc(vals, ck*sizeof(Node*)); 
+            for (;;) {
+                if (nk == ck) {
+                    ck = ck ? ck*2 : 4;
+                    keys = realloc(keys, ck*sizeof(Node*));
+                    vals = realloc(vals, ck*sizeof(Node*));
                 }
                 keys[nk] = parse_expr(p, 0);
                 expect(p, T_COLON, "expected ':' in map");
                 vals[nk] = parse_expr(p, 0);
                 nk++;
-            } while (match(p, T_COMMA));
+                if (!match(p, T_COMMA)) break;
+                if (check(p, T_RB)) break;  /* trailing comma */
+            }
         }
         expect(p, T_RB, "expected '}' in map");
         n->items = keys; n->vals = vals; n->nitems = nk;
@@ -171,16 +210,34 @@ static Node *parse_fn(P *p, int line) {
         n->sval = arena_strndup(p->a, nt->start, nt->len);
     }
     expect(p, T_LP, "expected '(' after 'fn'");
-    const char **params = NULL; int np = 0, cp = 0;
+    const char **params = NULL;
+    const char **param_types = NULL;
+    int np = 0, cp = 0;
     if (!check(p, T_RP)) {
-        do {
+        for (;;) {
             Token *pt = expect(p, T_IDENT, "expected parameter name");
-            if (np == cp) { cp = cp ? cp*2 : 4; params = realloc(params, cp*sizeof(char*)); }
-            params[np++] = arena_strndup(p->a, pt->start, pt->len);
-        } while (match(p, T_COMMA));
+            if (np == cp) {
+                cp = cp ? cp * 2 : 4;
+                params      = realloc(params,      cp * sizeof(char*));
+                param_types = realloc(param_types, cp * sizeof(char*));
+            }
+            params[np] = arena_strndup(p->a, pt->start, pt->len);
+            param_types[np] = NULL;
+            if (match(p, T_COLON)) {
+                param_types[np] = parse_type(p);
+            }
+            np++;
+            if (!match(p, T_COMMA)) break;
+            if (check(p, T_RP)) break;
+        }
     }
     expect(p, T_RP, "expected ')'");
-    n->params = params; n->nparams = np;
+    n->params = params;
+    n->param_types = param_types;
+    n->nparams = np;
+    if (match(p, T_ARROW)) {
+        n->ret_type = parse_type(p);
+    }
     n->a = parse_block(p);
     return n;
 }
@@ -218,6 +275,23 @@ static Node *parse_stmt(P *p) {
     Token *t = peek(p);
     int line = t->line;
     switch (t->kind) {
+        case T_TRY: {
+            advance(p);
+            Node *n = nnew(p, N_TRY, line);
+            n->a = parse_block(p);
+            expect(p, T_CATCH, "expected 'catch' after try block");
+            Token *name = expect(p, T_IDENT, "expected error variable name");
+            n->sval = arena_strndup(p->a, name->start, name->len);
+            n->b = parse_block(p);
+            return n;
+        }
+        case T_THROW: {
+            advance(p);
+            Node *n = nnew(p, N_THROW, line);
+            n->a = parse_expr(p, 0);
+            match(p, T_SEMI);
+            return n;
+        }
         case T_IMPORT: {
             advance(p);
             Token *path = expect(p, T_STR, "expected file path after 'import'");
@@ -229,9 +303,12 @@ static Node *parse_stmt(P *p) {
         case T_LET: {
             advance(p);
             Token *name = expect(p, T_IDENT, "expected name after 'let'");
-            expect(p, T_ASSIGN, "expected '=' in let");
             Node *n = nnew(p, N_LET, line);
             n->sval = arena_strndup(p->a, name->start, name->len);
+            if (match(p, T_COLON)) {
+                n->type_ann = parse_type(p);
+            }
+            expect(p, T_ASSIGN, "expected '=' in let");
             n->a = parse_expr(p, 0);
             match(p, T_SEMI);
             return n;
@@ -271,8 +348,8 @@ static Node *parse_stmt(P *p) {
             expect(p, T_LB, "expected '{' in match");
             Node **cases = NULL; Node **blocks = NULL; int nc = 0, cc = 0;
             while (!check(p, T_RB) && !check(p, T_EOF)) {
-                if (nc == cc) { 
-                    cc = cc ? cc*2 : 4; 
+                if (nc == cc) {
+                    cc = cc ? cc*2 : 4;
                     cases = realloc(cases, cc*sizeof(Node*));
                     blocks = realloc(blocks, cc*sizeof(Node*));
                 }
@@ -330,7 +407,6 @@ static Node *parse_stmt(P *p) {
     }
     Node *e = parse_expr(p, 0);
     if (match(p, T_ASSIGN)) {
-        // Разрешаем присваивание и переменным, и индексам (для Map и List)
         if (e->kind != N_IDENT && e->kind != N_INDEX) perr(p, "invalid assignment target");
         Node *n = nnew(p, N_ASSIGN, line);
         n->a = e;

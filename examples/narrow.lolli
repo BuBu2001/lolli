@@ -1,0 +1,39 @@
+let win = ui.create_window(600, 400, "Narrow Down")
+
+while true {
+    let ev = ui.poll_event(win)
+    if ev == "close" { ui.close(win); break }
+    ui.clear(win, 0, 0, 0)
+
+    // Колонка 1 (x=10): литерал + литерал
+    ui.draw_text(win, 10, 30, "LIT_LIT", 255, 255, 255)
+
+    // Колонка 2 (x=10): литерал + вычисляемый y
+    for i in 0..3 {
+        ui.draw_text(win, 10, 60 + i * 30, "LIT_CALC", 255, 255, 0)
+    }
+
+    // Колонка 3 (x=200): переменная из списка + литерал y
+    let arr = ["X", "Y", "Z"]
+    for i in 0..3 {
+        ui.draw_text(win, 200, 30 + i * 30, arr[i], 255, 0, 0)
+    }
+
+    // Колонка 4 (x=350): литерал + переменная y
+    let yy = 30
+    for i in 0..3 {
+        ui.draw_text(win, 350, yy, "VAR_LIT", 0, 255, 255)
+        yy = yy + 30
+    }
+
+    // Колонка 5 (x=500): переменная + переменная (как в mini2)
+    let arr2 = ["AA", "BB", "CC"]
+    let y2 = 30
+    for i in 0..3 {
+        ui.draw_text(win, 500, y2, arr2[i], 255, 0, 255)
+        y2 = y2 + 30
+    }
+
+    ui.present(win)
+    time.sleep(16)
+}

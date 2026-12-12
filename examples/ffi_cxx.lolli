@@ -1,0 +1,36 @@
+print("=== Деманглинг символов C++ ===\n")
+
+let names = [
+    "_Z3fooi",                    // foo(int)
+    "_ZN3foo3barEv",              // foo::bar()
+    "_ZSt4cout",                  // std::cout
+    "_ZNK5Point5x_implEv",        // Point::x_impl() const
+    "_ZNSt6vectorIiSaIiEE3endEv", // std::vector<int>::end()
+    "_ZdlPv",                     // operator delete(void*)
+    "_Znwm",                      // operator new(unsigned long)
+    "_ZNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEC1Ev", // std::__cxx11::basic_string<char>::basic_string()
+    "_ZNSolsEi",                  // std::ostream::operator<<(int)
+    "puts",                       // не mangled - вернётся как есть
+    "strlen",
+    "_Zbad",                      // невалидный
+]
+
+for name in names {
+    let d = ffi.demangle(name)
+    if d == null {
+        print("  ", name, "-> (invalid)")
+    } else {
+        print("  ", name, "->", d)
+    }
+}
+
+print("\n=== Загрузка C++-библиотеки ===\n")
+let libstdcxx = ffi.load_cxx("libstdc++.so.6")
+print("libstdc++.so.6 handle:", libstdcxx)
+
+// Проверяем, что символ существует (по mangled-имени)
+let h = ffi.sym(libstdcxx, "_ZSt4cout")
+print("std::cout symbol:      ", h)
+
+let h2 = ffi.sym(libstdcxx, "_ZdlPv")
+print("operator delete(void*):", h2)

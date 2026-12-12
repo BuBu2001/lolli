@@ -1,0 +1,26 @@
+let arr = [10, 20, 30, 40, 50]
+let sum = 0
+for i in 0..arr.len() {
+    sum = sum + arr[i]
+}
+print("sum arr =", sum)   // 150
+
+let m = {"a": 1, "b": 2}
+print("m[a] =", m["a"])
+
+let i = 0
+while i < 10 {
+    if i == 3 { i = i + 1; continue }
+    if i == 7 { break }
+    print("i =", i)
+    i = i + 1
+}
+
+let x = true and false
+print("x =", x)
+let y = false or true
+print("y =", y)
+
+let arr2 = [0, 0, 0]
+arr2[1] = 99
+print("arr2 =", arr2)

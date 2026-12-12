@@ -48,7 +48,8 @@ static TokKind kw(const char *s, int n) {
         {"true",T_TRUE},{"false",T_FALSE},{"null",T_NULL},
         {"break",T_BREAK},{"continue",T_CONTINUE},
         {"and",T_AND},{"or",T_OR},{"not",T_NOT},
-        {"use",T_USE},{"match",T_MATCH},{"import",T_IMPORT}
+        {"use",T_USE},{"match",T_MATCH},{"import",T_IMPORT},
+        {"try",T_TRY},{"catch",T_CATCH},{"throw",T_THROW}
     };
     for (size_t i = 0; i < sizeof(tab)/sizeof(tab[0]); i++)
         if ((int)strlen(tab[i].s) == n && !memcmp(s, tab[i].s, n)) return tab[i].k;
@@ -73,50 +74,28 @@ LexResult lolli_lex(Arena *a, const char *src) {
 
         if (isdigit((unsigned char)c)) {
             long long iv = 0; double fv = 0; int is_float = 0;
-
-            // 0x... — шестнадцатеричное
             if (c == '0' && (l.p[1] == 'x' || l.p[1] == 'X')) {
-                adv(&l); adv(&l); // skip 0x
-                while (hexval((unsigned char)*l.p) >= 0) {
-                    iv = iv * 16 + hexval((unsigned char)*l.p);
-                    adv(&l);
-                }
+                adv(&l); adv(&l);
+                while (hexval((unsigned char)*l.p) >= 0) { iv = iv * 16 + hexval((unsigned char)*l.p); adv(&l); }
                 push(&l, T_INT, start, (int)(l.p - start), line, col);
-                l.toks[l.len-1].ival = iv;
-                continue;
+                l.toks[l.len-1].ival = iv; continue;
             }
-            // 0b... — двоичное
             if (c == '0' && (l.p[1] == 'b' || l.p[1] == 'B')) {
-                adv(&l); adv(&l); // skip 0b
-                while (*l.p == '0' || *l.p == '1') {
-                    iv = iv * 2 + (*l.p - '0');
-                    adv(&l);
-                }
+                adv(&l); adv(&l);
+                while (*l.p == '0' || *l.p == '1') { iv = iv * 2 + (*l.p - '0'); adv(&l); }
                 push(&l, T_INT, start, (int)(l.p - start), line, col);
-                l.toks[l.len-1].ival = iv;
-                continue;
+                l.toks[l.len-1].ival = iv; continue;
             }
-            // 0o... — восьмеричное
             if (c == '0' && (l.p[1] == 'o' || l.p[1] == 'O')) {
-                adv(&l); adv(&l); // skip 0o
-                while (*l.p >= '0' && *l.p <= '7') {
-                    iv = iv * 8 + (*l.p - '0');
-                    adv(&l);
-                }
+                adv(&l); adv(&l);
+                while (*l.p >= '0' && *l.p <= '7') { iv = iv * 8 + (*l.p - '0'); adv(&l); }
                 push(&l, T_INT, start, (int)(l.p - start), line, col);
-                l.toks[l.len-1].ival = iv;
-                continue;
+                l.toks[l.len-1].ival = iv; continue;
             }
-
-            // Обычное десятичное
             while (isdigit((unsigned char)*l.p)) { iv = iv*10 + (*l.p - '0'); adv(&l); }
             if (*l.p == '.' && isdigit((unsigned char)l.p[1])) {
-                is_float = 1;
-                double frac = 0.1, d = (double)iv;
-                adv(&l);
-                while (isdigit((unsigned char)*l.p)) {
-                    d += (*l.p - '0') * frac; frac *= 0.1; adv(&l);
-                }
+                is_float = 1; double frac = 0.1, d = (double)iv; adv(&l);
+                while (isdigit((unsigned char)*l.p)) { d += (*l.p - '0') * frac; frac *= 0.1; adv(&l); }
                 fv = d;
             }
             push(&l, is_float ? T_FLOAT : T_INT, start, (int)(l.p - start), line, col);
@@ -153,15 +132,10 @@ LexResult lolli_lex(Arena *a, const char *src) {
                         case '\\': buf[bi++]='\\'; break;
                         case '"':  buf[bi++]='"';  break;
                         case 'x': {
-                            // \xNN — hex escape
                             int h1 = (q + 1 < se) ? hexval((unsigned char)q[1]) : -1;
                             int h2 = (q + 2 < se) ? hexval((unsigned char)q[2]) : -1;
-                            if (h1 >= 0 && h2 >= 0) {
-                                buf[bi++] = (char)((h1 << 4) | h2);
-                                q += 2;
-                            } else {
-                                buf[bi++] = 'x';
-                            }
+                            if (h1 >= 0 && h2 >= 0) { buf[bi++] = (char)((h1 << 4) | h2); q += 2; }
+                            else { buf[bi++] = 'x'; }
                             break;
                         }
                         default:   buf[bi++]=*q;
@@ -185,8 +159,10 @@ LexResult lolli_lex(Arena *a, const char *src) {
             case ';': push(&l, T_SEMI, start, 1, line, col); break;
             case ':': push(&l, T_COLON, start, 1, line, col); break;
             case '+': push(&l, T_PLUS, start, 1, line, col); break;
-            case '-': push(&l, T_MINUS, start, 1, line, col); break;
-            case '*': push(&l, T_STAR, start, 1, line, col); break;
+            case '-':
+                if (*l.p == '>') { adv(&l); push(&l, T_ARROW, start, 2, line, col); }
+                else push(&l, T_MINUS, start, 1, line, col);
+                break;            case '*': push(&l, T_STAR, start, 1, line, col); break;
             case '/': push(&l, T_SLASH, start, 1, line, col); break;
             case '%': push(&l, T_PCT, start, 1, line, col); break;
             case '.':
@@ -200,7 +176,7 @@ LexResult lolli_lex(Arena *a, const char *src) {
                 break;
             case '!':
                 if (*l.p == '=') { adv(&l); push(&l, T_NE, start, 2, line, col); }
-                else { fprintf(stderr, "lolli: '!' alone not supported (use 'not') at %d:%d\n", line, col); exit(1); }
+                else { fprintf(stderr, "lolli: '!' alone not supported at %d:%d\n", line, col); exit(1); }
                 break;
             case '<':
                 if (*l.p == '=') { adv(&l); push(&l, T_LE, start, 2, line, col); }

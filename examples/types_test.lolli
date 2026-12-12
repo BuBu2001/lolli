@@ -1,0 +1,33 @@
+// Без типов — работает как раньше
+let x = 5
+fn add(a, b) { return a + b }
+print("no types:", add(2, 3))
+
+// С типами — парсится, работает как раньше (14a)
+let count: int = 10
+let name: str = "Alice"
+let pi: float = 3.14
+let ok: bool = true
+print("with types:", count, name, pi, ok)
+
+fn greet(who: str) -> str {
+    return "Hello, " + who
+}
+print(greet("world"))
+
+fn add_typed(a: int, b: int) -> int {
+    return a + b
+}
+print("add_typed:", add_typed(10, 20))
+
+fn log(msg: str) -> null {
+    print("[log]", msg)
+}
+log("test")
+
+fn id_any(x: any) -> any {
+    return x
+}
+print("id_any:", id_any(42))
+
+

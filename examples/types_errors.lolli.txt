@@ -1,0 +1,3 @@
+// Ожидаемые ошибки типов (14b)
+let wrong: int = "not an int"
+fn lie(a: int) -> int { return "hi" }

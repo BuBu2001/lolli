@@ -1,0 +1,19 @@
+let win = ui.create_window(400, 300, "Test")
+
+while true {
+    let ev = ui.poll_event(win)
+    if ev == "close" { ui.close(win); break }
+
+    ui.clear(win, 0, 0, 0)
+
+    ui.draw_rect(win, 10, 10, 50, 50, 255, 0, 0)
+    ui.draw_text(win, 10, 90, "OUTSIDE LOOP", 255, 255, 255)
+
+    for j in 0..5 {
+        ui.draw_rect(win, 100, 10 + j * 40, 50, 30, 0, 255, 0)
+        ui.draw_text(win, 100, 35 + j * 40, "IN LOOP " + j, 255, 255, 0)
+    }
+
+    ui.present(win)
+    time.sleep(16)
+}

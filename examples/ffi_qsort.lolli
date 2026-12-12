@@ -1,0 +1,33 @@
+let libc = ffi.load("libc.so.6")
+
+let n = 5
+let buf = ptr.alloc(n * 4)
+ptr.set_i32(ptr.add(buf, 0),  42)
+ptr.set_i32(ptr.add(buf, 4), -17)
+ptr.set_i32(ptr.add(buf, 8),   8)
+ptr.set_i32(ptr.add(buf, 12), 99)
+ptr.set_i32(ptr.add(buf, 16),  0)
+
+print("before:")
+for i in 0..n {
+    print("  [", i, "] =", ptr.get_i32(ptr.add(buf, i * 4)))
+}
+
+let cmp = ffi.closure("i", ["p", "p"], fn(a, b) {
+    let x = ptr.get_i32(a)
+    let y = ptr.get_i32(b)
+    if x < y { return -1 }
+    if x > y { return  1 }
+    return 0
+})
+
+ffi.call(libc, "qsort", "v", ["p", "z", "z", "p"],
+         buf, n, 4, cmp)
+
+print("after qsort:")
+for i in 0..n {
+    print("  [", i, "] =", ptr.get_i32(ptr.add(buf, i * 4)))
+}
+
+ffi.free(cmp)
+ptr.free(buf)

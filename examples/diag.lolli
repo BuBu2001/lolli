@@ -1,0 +1,31 @@
+let win = ui.create_window(500, 400, "Diag")
+let frame = 0
+
+while true {
+    let ev = ui.poll_event(win)
+    if ev == "close" { ui.close(win); break }
+
+    ui.clear(win, 0, 0, 0)
+
+    // Вне цикла — красный
+    ui.draw_rect(win, 10, 10, 50, 50, 255, 0, 0)
+    ui.draw_text(win, 70, 40, "RED outside", 255, 255, 255)
+
+    if frame < 2 { print("=== frame", frame, "before for") }
+
+    for i in 0..3 {
+        if frame < 2 { print("  iter", i, "x=", 10 + i * 60, "y=100") }
+        ui.draw_rect(win, 10 + i * 60, 100, 50, 50, 0, 255, 0)
+        if frame < 2 { print("  done iter", i) }
+    }
+
+    if frame < 2 { print("after for") }
+
+    // Вне цикла, на той же y что и зелёные — синий
+    ui.draw_rect(win, 300, 100, 50, 50, 0, 0, 255)
+    ui.draw_text(win, 360, 130, "BLUE outside", 255, 255, 255)
+
+    ui.present(win)
+    frame = frame + 1
+    time.sleep(16)
+}

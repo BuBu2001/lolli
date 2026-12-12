@@ -1,0 +1,41 @@
+print("1. Тест кастомной ошибки (throw):")
+try {
+    print("  Бросаем ошибку...")
+    throw "Моя кастомная ошибка!"
+    print("  Это не должно выполниться")
+} catch err {
+    print("  Поймали ошибку:", err)
+}
+
+print("\n2. Тест неопределенной переменной:")
+try {
+    print("  Пытаемся прочитать unknown_var...")
+    print(unknown_var)
+} catch err {
+    print("  Поймали ошибку:", err)
+}
+
+print("\n3. Тест неверного количества аргументов:")
+fn test_func(a, b) {
+    return a + b
+}
+
+try {
+    test_func(1)
+} catch err {
+    print("  Поймали ошибку:", err)
+}
+
+print("\n4. Тест выхода из цикла с ошибкой:")
+try {
+    for i in 0..5 {
+        if i == 3 {
+            throw "Прерываем цикл на i=3"
+        }
+        print("  Итерация:", i)
+    }
+} catch err {
+    print("  Поймали ошибку:", err)
+}
+
+print("\n=== Всё работает, программа не упала! ===")

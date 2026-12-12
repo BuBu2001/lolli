@@ -2,7 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#define VERSION "0.5.0"
+#define VERSION "1.2.0"
 
 int main(int argc, char **argv) {
     if (argc < 2) {

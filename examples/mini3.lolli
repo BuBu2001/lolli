@@ -1,0 +1,16 @@
+let win = ui.create_window(400, 300, "Test 3")
+
+while true {
+    let ev = ui.poll_event(win)
+    if ev == "close" { ui.close(win); break }
+
+    ui.clear(win, 0, 0, 0)
+
+    ui.draw_text(win, 10, 20,  "AAA в y=20",  255, 255, 0)
+    ui.draw_text(win, 10, 60,  "BBB в y=60",  255, 255, 0)
+    ui.draw_text(win, 10, 120, "CCC в y=120", 255, 255, 0)
+    ui.draw_text(win, 10, 200, "DDD в y=200", 255, 255, 0)
+
+    ui.present(win)
+    time.sleep(16)
+}
