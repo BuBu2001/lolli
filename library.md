@@ -975,7 +975,6 @@ UI-примеры в автопрогоны не входят (бесконеч�
 - **GUI**: [mini](https://github.com) → [mini3](https://github.com) → [guide](https://github.com) → [lolli_code](https://github.com).
 - **Внутренности языка**: [vm_test](https://github.com) → [vm13b](https://github.com) → [types_test](https://github.com) → [types_errors](https://github.com) → [`src/lolli.h`](https://github.com) → [`src/interp.c`](https://github.com).
 
-
 ---
 
 *Документация собрана по исходникам LoLLI 1.2.0 и реальным запускам всех
