@@ -970,10 +970,11 @@ UI-примеры в автопрогоны не входят (бесконеч�
 Полный каталог с уровнями и описаниями — в [README.md](README.md#-каталог-примеров).
 Короткие маршруты:
 
-- **Новичок**: [hello](docs/examples/hello.md) → [dict_test](docs/examples/dict_test.md) → [map_iter](docs/examples/map_iter.md) → [use_test](docs/examples/use_test.md) → [json_test](docs/examples/json_test.md) → [try_catch](docs/examples/try_catch.md) → [gc_test](docs/examples/gc_test.md).
-- **Системный программист**: [system_v2](docs/examples/system_v2.md) → [stage2](docs/examples/stage2.md) → [stage3](docs/examples/stage3.md) → [stage4](docs/examples/stage4.md) → FFI-серия.
-- **GUI**: [mini](docs/examples/mini.md) → [mini3](docs/examples/mini3.md) → [guide](docs/examples/guide.md) → [lolli_code](docs/examples/lolli_code.md).
-- **Внутренности языка**: [vm_test](docs/examples/vm_test.md) → [vm13b](docs/examples/vm13b.md) → [types_test](docs/examples/types_test.md) → [types_errors](docs/examples/types_errors.md) → `src/lolli.h` → `src/interp.c`.
+- **Новичок**: [hello](https://github.com) → [dict_test](https://github.com) → [map_iter](https://github.com) → [use_test](https://github.com) → [json_test](https://github.com) → [try_catch](https://github.com) → [gc_test](https://github.com).
+- **Системный программист**: [system_v2](https://github.com) → [stage2](https://github.com) → [stage3](https://github.com) → [stage4](https://github.com) → FFI-серия.
+- **GUI**: [mini](https://github.com) → [mini3](https://github.com) → [guide](https://github.com) → [lolli_code](https://github.com).
+- **Внутренности языка**: [vm_test](https://github.com) → [vm13b](https://github.com) → [types_test](https://github.com) → [types_errors](https://github.com) → [`src/lolli.h`](https://github.com) → [`src/interp.c`](https://github.com).
+
 
 ---
 
